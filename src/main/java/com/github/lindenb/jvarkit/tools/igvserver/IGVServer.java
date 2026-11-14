@@ -76,6 +76,7 @@ import com.github.lindenb.jvarkit.net.ContentType;
 import com.github.lindenb.jvarkit.net.UrlSupplier;
 import com.github.lindenb.jvarkit.net.UrlSupplier.LabelledUrl;
 import com.github.lindenb.jvarkit.samtools.util.IntervalParser;
+import com.github.lindenb.jvarkit.samtools.util.LocatableUtils;
 import com.github.lindenb.jvarkit.util.JVarkitVersion;
 import com.github.lindenb.jvarkit.util.samtools.ContigDictComparator;
 
@@ -210,7 +211,7 @@ public class IGVServer extends Launcher {
 				this.roi_interval = Collections.unmodifiableList(roi_interval);
 				}
 			
-			private final boolean parseBoolean(String s) {
+			private final boolean parseBoolean(final String s) {
 				return BooleanUtils.parseBoolean(s).orElse(Boolean.FALSE);
 				}
 			
@@ -278,15 +279,16 @@ public class IGVServer extends Launcher {
 				return new IntervalParser(dict).apply(interval_str).orElse(null);
 				}
 			
-			private String toString(Locatable l) {
-				return l.getContig()+":"+l.getStart()+"-"+l.getEnd();
+			private String toString(final Locatable l) {
+				return LocatableUtils.toString(l);
 				}
-			private String toNiceString(Locatable l) {
-				return l.getContig()+":"+StringUtils.niceInt(l.getStart())+"-"+StringUtils.niceInt(l.getEnd());
+			private String toNiceString(final Locatable l) {
+				return LocatableUtils.toNiceString(l);
 				}
 			@Override
-			protected void service(final HttpServletRequest req, HttpServletResponse resp)
+			protected void service(final HttpServletRequest req, final HttpServletResponse resp)
 					throws ServletException, IOException {
+				boolean xhtml_flag =false;//see https://github.com/igvteam/igv.js/issues/2121
 				final List<LocalFile> bam_vcf_files = this.htsFiles
 						.stream()
 						.filter(F->F.isBamOrCramOrVcf())
@@ -328,19 +330,26 @@ public class IGVServer extends Launcher {
 				
 				
 		         final String charset = StringUtils.ifBlank(req.getCharacterEncoding(), "UTF-8");
-		         resp.setContentType( ContentType.TEXT_XHTML.getMimeType()+"; charset="+charset.toLowerCase());
+		         resp.setContentType( (xhtml_flag?ContentType.TEXT_XHTML:ContentType.TEXT_HTML).getMimeType()+"; charset="+charset.toLowerCase());
 		         resp.setCharacterEncoding(charset);
 		         
 		         final PrintWriter pw = resp.getWriter();
     	         try {
     	             final XMLStreamWriter w=XMLOutputFactory.newFactory().createXMLStreamWriter(pw);
     	             //w.writeStartDocument(charset, "1.0");
-    	             w.writeDTD("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">");
-    	             w.writeStartElement("html");
-    	             w.writeAttribute("xml:lang", "en");
-    	             w.writeAttribute("lang", "en");
-    	             w.writeAttribute("xmlns", "http://www.w3.org/1999/xhtml");
-    	             
+    	             if(xhtml_flag) {
+    	            	 w.writeDTD("<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\">");
+    	             	}
+    	             else
+    	             	{
+    	            	 w.writeDTD("<!DOCTYPE html>"); 
+    	             	}
+    	            w.writeStartElement("html");
+    	            if(xhtml_flag) {
+	    	             w.writeAttribute("xml:lang", "en");
+	    	             w.writeAttribute("lang", "en");
+	    	             w.writeAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+	    	            }
     	             
     	             w.writeStartElement("head");
     	             
@@ -364,24 +373,25 @@ public class IGVServer extends Launcher {
     	             
     	             
     	             w.writeCharacters("\n");
-    	             w.writeStartElement("script");
-    	             w.writeAttribute( "type","text/javascript");
+    	             
+    	             final StringBuilder script_sb = new StringBuilder();
+    	             
     	             // list of all sample IDs
-    	             w.writeCharacters("var hts_ids=["+bam_vcf_files.stream().map(F->"\""+F.getAttribute()+"\"").collect(Collectors.joining(","))+"];\n");
+    	             script_sb.append("var hts_ids=["+bam_vcf_files.stream().map(F->"\""+F.getAttribute()+"\"").collect(Collectors.joining(","))+"];\n");
     	             // function to toggle the samples
-    	             w.writeCharacters(
+    	             script_sb.append(
     	            		"function toggle_checkboxes(a,b) {\n"
      	             		+ "for (let i = 0; i < a.length; i++)  {document.getElementById(a[i]).checked=b;}\n"
      	             		+ "}\n");
     	             // select sample by name and choose n_random samples
-    	             w.writeCharacters("function sel_random(name) {\n"
+    	             script_sb.append("function sel_random(name) {\n"
     	             		+ " toggle_checkboxes(hts_ids,false);\nvar a=[];\nif(name!=null) a.push(name);\n"
     	            		+ " for(var i=0; i< "+n_random+" && i< hts_ids.length ;i++) { a.push( hts_ids[ Math.floor( Math.random()*hts_ids.length ) ] ); }\n"
     	            		+ " toggle_checkboxes(a,true);\n"
     	             		+ "}\n");
     	             
     	             if(!this.roi_interval.isEmpty()) {
-	    	             w.writeCharacters("\nwindow.addEventListener('load', function() {\n"
+    	            	 script_sb.append("\nwindow.addEventListener('load', function() {\n"
 	      	            		+ "  var sel =  document.getElementById(\"roi\"); \n"
 	     	            		+ "  var input1 =  document.getElementById(\""+PARAM_INTERVAL+"\"); \n"
 	     	            		+ "  var form1 =  document.getElementById(\"form\"); \n"
@@ -389,6 +399,23 @@ public class IGVServer extends Launcher {
 	    	             		+ "});\n");
 	    	             }
     	             
+    	             w.writeStartElement("script");
+    	             w.writeAttribute( "type","text/javascript");
+    	            
+    	             if(xhtml_flag) {
+    	            	w.writeCharacters(script_sb.toString()); 
+    	             	}
+    	             else
+    	             	{
+    	            	w.writeCharacters("");//force close tag
+    	            	w.flush(); 
+    	            	pw.println("//<![CDATA[");
+    	            	pw.print(script_sb.toString());// here I use the Printwriter, NOT the XMLStreamWriter
+    	            	pw.print("\n//]]>");
+    	            	pw.flush();
+    	             	}
+    	             
+    	            
     	             w.writeEndElement();//script
     	             
     	             
@@ -593,54 +620,69 @@ public class IGVServer extends Launcher {
     	            		w.writeEndElement();//table
     	            		w.writeEndElement();//div
     	            		
-	    	            	w.writeStartElement("script");
-	    	            	w.writeCharacters("const options_"+ref.id+"={\n");
+    	            		script_sb.setLength(0);//clear    	            		
+    	            		script_sb.append("const options_"+ref.id+"={\n");
+    	            		script_sb.append("reference:{\n");
+    	            		script_sb.append("id:\"ref"+ref.id+"\",\n");
+    	            		script_sb.append("wholeGenomeView:false,\n");
+    	            		script_sb.append("name:\""+SequenceDictionaryUtils.getBuildName(dict).orElse("genome") +"\",\n");
+    	            		script_sb.append("fastaURL:\"/"+resolveStatic(ref.path) +"\",\n");
+    	            		script_sb.append("indexURL:\"/"+resolveStatic(ref.index.path) +"\"\n");
+    	            		script_sb.append("},\n");
 	    	            	
-	    	            	w.writeCharacters("reference:{\n");
-	    	            	w.writeCharacters("id:\"ref"+ref.id+"\",\n");
-	    	            	w.writeCharacters("wholeGenomeView:false,\n");
-	    	            	w.writeCharacters("name:\""+SequenceDictionaryUtils.getBuildName(dict).orElse("genome") +"\",\n");
-	    	            	w.writeCharacters("fastaURL:\"/"+resolveStatic(ref.path) +"\",\n");
-	    	            	w.writeCharacters("indexURL:\"/"+resolveStatic(ref.index.path) +"\"\n");
-	    	            	w.writeCharacters("},\n");
 	    	            	
-	    	            	
-	    	            	w.writeCharacters("loadDefaultGenomes:false,\n");
-	    	            	w.writeCharacters("showNavigation:true,\nsupportQueryParameters:false,\n");
-	    	            	w.writeCharacters("locus:\""+toString(region)+"\"\n");
+    	            		script_sb.append("loadDefaultGenomes:false,\n");
+    	            		script_sb.append("showNavigation:true,\nsupportQueryParameters:false,\n");
+    	            		script_sb.append("locus:\""+toString(region)+"\"\n");
 	
 	    	            	
-	    	            	w.writeCharacters(",tracks:[");
-	    	            	w.writeCharacters(selected.stream().
+    	            		script_sb.append(",tracks:[\n");
+    	            		script_sb.append(selected.stream().
 	    	            		filter(SEL->SEL.reference.equals(ref))
 	    	            		.map(S->toBamTrack(S,track_height,configFlags,configEnums))
-	    	            		.collect(Collectors.joining(","))
+	    	            		.collect(Collectors.joining(",\n"))
 	    	            		);
 	    	            	
-	    	            	w.writeCharacters("]};\n");
-	    	            	w.writeCharacters("var igvDiv"+ref.id+" = document.getElementById(\"ref"+ref.id+"\");\n"
+    	            		script_sb.append("]};\n");
+    	            		script_sb.append("var igvDiv"+ref.id+" = document.getElementById(\"ref"+ref.id+"\");\n"
 	    	            			+ "  igv.createBrowser(igvDiv"+ref.id+", options_"+ref.id+")\n"
-						);
+    	            				);
 						boolean add_callback=true;
 						if(!add_callback) {
-							 w.writeCharacters(";");
+							script_sb.append(";\n");
 						} else {
-							  w.writeCharacters(""
+							script_sb.append(""
 			    	            			+ "        .then(browser => {\n"
 			    	            			+ "            console.log(\"Created IGV browser\");\n"
 			    	            			+ "            browser.on('locuschange', (referenceFrameIdx) => {\n"
 			    	            			+ "                     if(browser.referenceFrameList==undefined || browser.referenceFrameList.length==0) return;\n"
-			    	            			+ "                     var referenceFrame= browser.referenceFrameList[0];"
+			    	            			+ "                     var referenceFrame= browser.referenceFrameList[0];\n"
 			    	            			+ "                     document.getElementById(\""+PARAM_INTERVAL+"\").value=referenceFrame.chr + \":\" + parseInt(referenceFrame.start) + \"-\" + parseInt(referenceFrame.end);\n"
 			    	            			+ "                     return true;\n" 
 			    	            			+ "                     });\n"
 			    	            			+ "        });\n");
 								}
-	    	            	w.writeEndElement();//script
+						
+		    	             w.writeStartElement("script");
+		    	             w.writeAttribute( "type","text/javascript");
+	    	            	
+	    	            	 if(xhtml_flag) {
+	    	    	            	w.writeCharacters(script_sb.toString()); 
+	    	    	             	}
+	    	    	             else
+	    	    	             	{
+	    	    	            	w.writeCharacters("");//force close tag
+	    	    	            	w.flush(); 
+	    	    	            	pw.println("//<![CDATA[");
+	    	    	            	pw.print(script_sb.toString());// here I use the Printwriter, NOT the XMLStreamWriter
+	    	    	            	pw.print("\n//]]>");
+	    	    	            	pw.flush();
+	    	    	             	}
+		    	            w.writeEndElement();//script
 	    	            	}
     	            	
     	            	w.writeEndElement();
-    	            	}
+    	            	}//end loop  for(LocalFile ref: references) {
    	            
 
     	            
