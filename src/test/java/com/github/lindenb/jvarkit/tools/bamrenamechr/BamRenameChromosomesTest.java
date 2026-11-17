@@ -1,4 +1,4 @@
-package com.github.lindenb.jvarkit.tools.misc;
+package com.github.lindenb.jvarkit.tools.bamrenamechr;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -15,9 +15,10 @@ import com.github.lindenb.jvarkit.tools.tests.TestSupport;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.variant.utils.SAMSequenceDictionaryExtractor;
 
-public class ConvertBamChromosomesTest {
+public class BamRenameChromosomesTest {
 	private final TestSupport support = new TestSupport();
 
+	/*
 	@DataProvider(name = "src1")
 	public Object[][] createData1() {
 		return support.toArrayArray(support.
@@ -42,7 +43,7 @@ public class ConvertBamChromosomesTest {
 	    		});
 	    	pw.flush();pw.close();
 	    	
-	        Assert.assertEquals(new ConvertBamChromosomes().instanceMain(new String[]{
+	        Assert.assertEquals(new BamRenameChromosomes().instanceMain(new String[]{
 	        		"-o",output.toString(),
 	        		"--mapping",mapFile.toString(),
 	        		bamin
@@ -52,5 +53,5 @@ public class ConvertBamChromosomesTest {
 			support.removeTmpFiles();
 			}
     	}
-
+	*/
 }

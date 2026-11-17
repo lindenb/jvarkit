@@ -39,6 +39,7 @@ public static final ContentType APPLICATION_JSON = of("application/json");
 public static final ContentType APPLICATION_OCTECT_STREAM = of("application/octet-stream");
 public static final ContentType APPLICATION_ZIP = of("application/zip");
 public static final ContentType APPLICATION_PDF = of("application/pdf");
+public static final ContentType DATA_BINARY = of("data/binary");
 
 
 public static Optional<ContentType> fromSuffix(String filename) {

@@ -530,7 +530,9 @@ public class BamMatrix  extends Launcher {
 			/* loop over each pixel 1st axis */
 			for(int pixY=0;pixY< this.matrix_size;pixY++)
 				{
-				LOG.info("y="+pixY+"/"+this.matrix_size);
+				if(debug_flag) {
+					LOG.info("y="+pixY+"/"+this.matrix_size);
+					}
 				final int start1 = (int)(this.userIntervalY.getStart() + pixY * pixel2base);
 				final int end1 = start1 + (int)pixel2base;
 				final Locatable qy = new SimpleInterval(this.userIntervalY.getContig(), start1, end1);

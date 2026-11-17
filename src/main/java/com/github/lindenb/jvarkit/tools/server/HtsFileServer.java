@@ -496,23 +496,21 @@ public  class HtsFileServer extends Launcher {
 				final String fname = prefix+first.getOutputName();
 				response.addHeader("Content-Type",first.getContentType());
 				response.addHeader("Content-Disposition","attachment; name=\""+ fname +"\"; filename=\""+ fname +"\"");
-				response.setContentType("data/binary; charset="+charset.toLowerCase());
+				response.setContentType(ContentType.DATA_BINARY.getMimeType()+"; charset="+charset.toLowerCase());
 
 				first.dump(loc, out,referenceSource);
 				}
 			else
 				{
 				final String fname = prefix+HtsFileServer.class.getSimpleName()+".zip";
-				response.addHeader("Content-Type",ContentType.APPLICATION_ZIP.getMimeType());
+				response.setContentType(ContentType.APPLICATION_ZIP.getMimeType());
 				response.addHeader("Content-Disposition","attachment; name=\""+ fname +"\"; filename=\""+ fname +"\"");
-
-				response.setContentType("data/binary; charset="+charset.toLowerCase());
 				final ZipOutputStream zout = new ZipOutputStream(out, Charset.forName(charset));
 				zout.setLevel(0);
 				for(AbstractInput input: selected) {
 					final ZipEntry zipEntry= new ZipEntry(prefix+input.getOutputName());
 					zout.putNextEntry(zipEntry);
-					OutputStream uos = IOUtils.uncloseableOutputStream(zout);
+					final OutputStream uos = IOUtils.uncloseableOutputStream(zout);
 					input.dump(loc, uos,referenceSource);
 					zout.closeEntry();
 					if(out.checkError()) break;

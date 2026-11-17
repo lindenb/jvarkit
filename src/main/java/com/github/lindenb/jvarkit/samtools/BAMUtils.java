@@ -69,4 +69,18 @@ public static int getMateEnd(final SAMRecord rec0) {
     		rec0.getMateAlignmentStart();
     }
 
+/**
+ * Strip mapping information the mate SAMRecord.
+ */
+public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
+    rec.setMateUnmappedFlag(true);
+    rec.setInferredInsertSize(0);
+    rec.setProperPairFlag(false);
+    rec.setMateReferenceIndex(SAMRecord.NO_ALIGNMENT_REFERENCE_INDEX);
+    rec.setMateAlignmentStart(SAMRecord.NO_ALIGNMENT_START);
+    rec.setAttribute(SAMTag.MC, null);
+    return rec;
+	}
+
+
 }

@@ -25,12 +25,11 @@ nav:
         - "bam2wig" : Bam2Wig.md
         - "bam2xml" : Bam2Xml.md
         - "bamclip2insertion" : BamClipToInsertion.md
-        - "bamcmpcoverage" : BamCmpCoverage.md
         - "bamleftalign" : BamLeftAlign.md
         - "bamliftover" : BamLiftOver.md
         - "bammatrix" : BamMatrix.md
         - "bamphased01" : BamPhased01.md
-        - "bamrenamechr" : ConvertBamChromosomes.md
+        - "bamrenamechr" : BamRenameChromosomes.md
         - "bams2bedgraph" : BamsToBedGraph.md
         - "bamslicebed" : BamSliceBed.md
         - "bamstats04" : BamStats04.md
@@ -219,6 +218,7 @@ nav:
         - "sam4weblogo" : SAM4WebLogo.md
         - "samaddpi" : SamAddPI.md
         - "samclipindelfraction" : SamClipIndelFraction.md
+        - "samconcat" : SamConcat.md
         - "samedict" : SameDict.md
         - "samextractclip" : SamExtractClip.md
         - "samfindclippedregions" : SamFindClippedRegions.md
