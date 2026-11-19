@@ -55,7 +55,6 @@ import com.github.lindenb.jvarkit.samtools.SAMRecordDefaultFilter;
 import com.github.lindenb.jvarkit.util.JVarkitVersion;
 import com.github.lindenb.jvarkit.util.bio.fasta.ContigNameConverter;
 import com.github.lindenb.jvarkit.util.picard.GenomicSequence;
-import com.github.lindenb.jvarkit.variant.VariantContextCodec;
 import com.github.lindenb.jvarkit.variant.variantcontext.writer.WritingVariantsDelegate;
 
 import htsjdk.samtools.AlignmentBlock;
@@ -67,6 +66,7 @@ import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
+import htsjdk.samtools.SAMTag;
 import htsjdk.samtools.SAMUtils;
 import htsjdk.samtools.SamFiles;
 import htsjdk.samtools.SamReader;
@@ -79,7 +79,6 @@ import htsjdk.samtools.util.CoordMath;
 import htsjdk.samtools.util.Interval;
 import htsjdk.samtools.util.IntervalTreeMap;
 import htsjdk.samtools.util.Locatable;
-import htsjdk.samtools.util.SortingCollection;
 import htsjdk.variant.variantcontext.Allele;
 import htsjdk.variant.variantcontext.Genotype;
 import htsjdk.variant.variantcontext.GenotypeBuilder;
@@ -141,8 +140,6 @@ public class MiniSVCaller extends Launcher
 	@Parameter(names={"--debug"},description="do debug",hidden = true)
 	private boolean debug_flag = false;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
-	@ParametersDelegate
 	private WritingVariantsDelegate writingVariants = new WritingVariantsDelegate();
 
 
@@ -163,34 +160,58 @@ public class MiniSVCaller extends Launcher
 	private static class StrangeInsertSize implements BreakPoint {
 		int start;
 		int end;
+		@Override
+		public String toString() {
+			return "LargInsert("+start+","+end+")";
+			}
 		}
 	
 	private static class SameStrandReads implements BreakPoint {
 		int start;
 		int end;
+		@Override
+		public String toString() {
+			return "SameStrandReads("+start+","+end+")";
+			}
 		}
 	private static class LargeInversion implements BreakPoint {
 		int start;
 		int end;
 		int n_clipped5;
 		int n_clipped3;
+		@Override
+		public String toString() {
+			return "LargeInversion("+start+","+end+")";
+			}
 		}
 	
 	private static class Insertion implements BreakPoint {
 		int pos;
 		int length;
+		@Override
+		public String toString() {
+			return "Insertion("+pos+"/"+length+")";
+			}
 		}
 	
 	
 	private static class DelOrDup implements BreakPoint {
 		int start;
 		int end;
+		@Override
+		public String toString() {
+			return "DelOrDup("+start+","+end+")";
+			}
 		}
 
 	private static class BigClip implements BreakPoint {
 		int start;
 		int end;
 		int negativeStrand;
+		@Override
+		public String toString() {
+			return "BigClip("+start+","+end+")";
+			}
 		}
 
 
@@ -314,7 +335,8 @@ public class MiniSVCaller extends Launcher
 			final SamReader samReader,
 			final SAMSequenceDictionary dict,
 			final List<BreakPoint> breakpoints,
-			final SortingCollection<VariantContext> sorter
+			final List<Candidate> candidates,
+			final IntervalTreeMap<List<Candidate>> candidateMap
 			) throws IOException {
 			for(;;) {
 				DelOrDup deldup = (DelOrDup)breakpoints.stream().filter(O -> O instanceof DelOrDup).findAny().orElse(null);
@@ -376,16 +398,47 @@ public class MiniSVCaller extends Launcher
 				
 				Genotype gt= new GenotypeBuilder(bi.sample, Arrays.asList(REF,ALT)).make();
 				vcb.genotypes(Collections.singleton(gt));
-				sorter.add(vcb.make());
+				
+				final VariantContext ctx = vcb.make();
+				Candidate best= candidateMap.getOverlapping(ctx).stream().flatMap(L->L.stream()).
+						filter(C->C.isSame(ctx)).
+						findAny().
+						orElse(null);
+					
+				
+				if(best==null) {
+					best=new Candidate(ctx);
+					final Interval rctx=new Interval(ctx);
+					List<Candidate> L = candidateMap.get(rctx);
+					if(L==null) {
+						L=new ArrayList<>();
+						 candidateMap.put(rctx,L);
+						}
+					L.add(best);
+					candidates.add(best);
+					}
+				else
+					{
+					best.variants.add(ctx);
+					}
 				}
 			}
+	
+	private String toString(final SAMRecord rec) {
+		return rec.getContig()+":"+rec.getStart()+"-"+rec.getEnd()+"("+(rec.getReadNegativeStrandFlag()?"-":"+")+"):"+rec.getCigarString()+" <=> "+
+					rec.getMateReferenceName()+":"+rec.getMateAlignmentStart()+"-"+BAMUtils.getMateEnd(rec)+"("+(rec.getMateNegativeStrandFlag()?"-":"+")+")"+
+					(rec.hasAttribute(SAMTag.MC)? ":"+rec.getAttribute(SAMTag.MC):"")+
+					(rec.hasAttribute(SAMTag.SA)? " SA:"+rec.getAttribute(SAMTag.SA):"")
+					;
+		}
 	
 	private void scanSV(
 			final BamInfo bi,
 			final SAMSequenceRecord chromosome,
 			final List<Locatable> exclude_intervals,
 			final ContigNameConverter main_ctg_converter,
-			final SortingCollection<VariantContext> sorter
+			final List<Candidate> candidates,
+			final IntervalTreeMap<List<Candidate>> candidateMap
 			) throws IOException {
 		final Pattern contigRegex = Pattern.compile(this.chromRegex);
 		final SamReaderFactory srf =  super.createSamReaderFactory()
@@ -396,7 +449,6 @@ public class MiniSVCaller extends Launcher
 		final double insert_size_factor=2.0;
 		final int max_sv_length = 1_000_000;
 		try(ReferenceSequenceFile referenceSequenceFile = new IndexedFastaSequenceFile(bi.reference)) {
-			
 			try(SamReader sr1 = srf.open(bi.bamPath)) {
 				final SAMFileHeader header = sr1.getFileHeader();
 				final SAMSequenceDictionary dict= SequenceDictionaryUtils.extractRequired(header);
@@ -416,6 +468,9 @@ public class MiniSVCaller extends Launcher
 					}
 				
 				if(bi.median_insert_size <0 ) {
+					if(this.debug_flag) {
+						LOG.debug("scanning for mediann insert size");
+						}
 					final int MAX_INSERT_SIZE_COUNT = 100_000;
 					final List<Double> insert_lengths = new ArrayList<>();
 					try(CloseableIterator<SAMRecord> iter1= sr1.iterator()) {
@@ -444,6 +499,9 @@ public class MiniSVCaller extends Launcher
 						{
 						bi.median_insert_size = new Median().evaluate(insert_lengths.stream().mapToDouble(V->V.doubleValue()).toArray());
 						}
+					if(this.debug_flag) {
+						LOG.debug("median_insert_size "+bi.median_insert_size);
+						}
 					}
 				
 				GenomicSequence genomicSeq = null;
@@ -458,7 +516,7 @@ public class MiniSVCaller extends Launcher
 							
 							if(rec==null) {
 								if(!breakpoints.isEmpty()) {
-									digest(bi,chromosome,my_chromosome,sr2,dict,breakpoints,sorter);
+									digest(bi,chromosome,my_chromosome,sr2,dict,breakpoints,candidates,candidateMap);
 									breakpoints.clear();
 									}
 								break;
@@ -488,7 +546,7 @@ public class MiniSVCaller extends Launcher
 								if( BAMUtils.getMateQuality(rec).orElse(255)>= this.min_mapq) continue;
 								final Locatable mateLoc = BAMUtils.getMateInterval(rec);
 								if(!contigRegex.matcher(mateLoc.getContig()).matches()) continue;
-								if(!excludeMap.containsOverlapping(mateLoc)) continue;
+								if(excludeMap.containsOverlapping(mateLoc)) continue;
 								if(!rec.contigsMatch(mateLoc)) {
 									if(StringUtils.isBlank(main_ctg_converter.apply(mateLoc.getContig()))) continue;
 									need_mate=true;
@@ -519,7 +577,19 @@ public class MiniSVCaller extends Launcher
 							final List<SAMRecord> mate_suppl;
 
 							if(need_mate) {
+								if(this.debug_flag) {
+									LOG.debug("query mate for "+toString(rec));
+									}
 								mate = sr2.queryMate(rec);
+								if(this.debug_flag) {
+									if(mate==null) {
+										LOG.debug("cannot get mate for "+toString(rec));
+										}
+									else
+										{
+										LOG.info("got mate for "+toString(mate));
+										}
+									}
 								//test again because end may be unknown
 								if(mate!=null && excludeMap.containsOverlapping(mate)) continue;
 								if(mate!=null && mate.getMappingQuality() < this.min_mapq) continue;
@@ -542,6 +612,9 @@ public class MiniSVCaller extends Launcher
 									final StrangeInsertSize si = new StrangeInsertSize();
 									si.start= rec.getAlignmentEnd();
 									si.end  = rec.getMateAlignmentStart();
+									if(this.debug_flag) {
+										LOG.debug(si.toString());
+										}
 									breakpoints.add(si);
 									}
 								// RR or FF paired reads
@@ -552,6 +625,9 @@ public class MiniSVCaller extends Launcher
 									final SameStrandReads si = new SameStrandReads();
 									si.start= rec.getAlignmentEnd();
 									si.end  = rec.getMateAlignmentStart();
+									if(this.debug_flag) {
+										LOG.debug(si.toString());
+										}
 									breakpoints.add(si);
 									}
 								//translocation
@@ -559,6 +635,9 @@ public class MiniSVCaller extends Launcher
 									final Translocation tr= new Translocation();
 									tr.loc1=new SimpleInterval(rec);
 									tr.loc2=new SimpleInterval(mate);
+									if(this.debug_flag) {
+										LOG.debug(tr.toString());
+										}
 									breakpoints.add(tr);
 									}
 								}
@@ -585,9 +664,12 @@ public class MiniSVCaller extends Launcher
 										.filter(SUPPL-> Math.abs(rec.getEnd() - SUPPL.getStart()) < min_dist)
 										.count();
 								if(n1>0 ||n2>0) {
-									LargeInversion li=new LargeInversion();
+									final LargeInversion li=new LargeInversion();
 									li.start= rec.getAlignmentEnd();
 									li.end = mate.getAlignmentStart();
+									if(this.debug_flag) {
+										LOG.debug(li.toString());
+										}
 									breakpoints.add(li);
 									}
 								else 
@@ -601,9 +683,12 @@ public class MiniSVCaller extends Launcher
 											.filter(SUPPL-> SUPPL.contigsMatch(rec))
 											.filter(SUPPL-> Math.abs(rec.getEnd() - SUPPL.getStart()) < min_dist)
 											.count();
-									DelOrDup li=new DelOrDup();
+									final DelOrDup li=new DelOrDup();
 									li.start= rec.getAlignmentEnd();
 									li.end = mate.getAlignmentStart();
+									if(this.debug_flag) {
+										LOG.debug(li.toString());
+										}
 									breakpoints.add(li);
 									}
 								}
@@ -625,6 +710,9 @@ public class MiniSVCaller extends Launcher
 									final Insertion ins = new Insertion();
 									ins.pos = ref1;
 									ins.length = ce.getLength();
+									if(this.debug_flag) {
+										LOG.debug(ins.toString());
+										}
 									breakpoints.add(ins);
 									}
 								if(op.consumesReferenceBases()) {
@@ -635,17 +723,24 @@ public class MiniSVCaller extends Launcher
 							// simple bnd
 							if(rec.getUnclippedStart() >0 &&
 								rec.getUnclippedStart() + min_clip_size <= rec.getStart()) {
-								BigClip bc = new BigClip();
+								final BigClip bc = new BigClip();
 								bc.start=rec.getUnclippedStart();
 								bc.end = rec.getStart()-1;
+								
+								if(this.debug_flag) {
+									LOG.debug(bc.toString());
+									}
 								breakpoints.add(bc);
 								}
 							
 							// simple bnd
 							if( rec.getEnd() + min_clip_size <= rec.getUnclippedEnd()) {
-								BigClip bc = new BigClip();
+								final BigClip bc = new BigClip();
 								bc.start=rec.getEnd()+1;
 								bc.end = rec.getUnclippedEnd();
+								if(this.debug_flag) {
+									LOG.debug(bc.toString());
+									}
 								breakpoints.add(bc);
 								}
 							}
@@ -684,7 +779,6 @@ public class MiniSVCaller extends Launcher
 			}
 		}
 	
-	@SuppressWarnings("resource")
 	@Override
 	public int doWork(final List<String> args) {		
 		try {
@@ -752,56 +846,24 @@ public class MiniSVCaller extends Launcher
 					if(debug_flag) {
 						LOG.debug("Scanning chromosome "+ssr.getContig());
 						}
-					
-					SortingCollection<VariantContext> sorter  = SortingCollection.newInstance(
-							VariantContext.class,
-							new VariantContextCodec(vcfHeader),
-							new VariantContextComparator(main_dict),
-							this.writingSortingCollection.getMaxRecordsInRam(),
-							this.writingSortingCollection.getTmpPath()
-							);
-					sorter.setDestructiveIteration(true);
-					for(BamInfo bi:bams) {
-						scanSV(bi,ssr,exclude_intervals,main_contig_converter,sorter);
-						}
-					
 					List<Candidate> candidates = new ArrayList<>();
 					final IntervalTreeMap<List<Candidate>> candidateMap = new IntervalTreeMap<>();
-					try(CloseableIterator<VariantContext> iter = sorter.iterator()) {
-						while(iter.hasNext()) {
-							final VariantContext ctx = iter.next();
-							Candidate best= candidateMap.getOverlapping(ctx).stream().flatMap(L->L.stream()).
-									filter(C->C.isSame(ctx)).
-									findAny().
-									orElse(null);
-								
-							
-							if(best==null) {
-								best=new Candidate(ctx);
-								final Interval rctx=new Interval(ctx);
-								List<Candidate> L = candidateMap.get(rctx);
-								if(L==null) {
-									L=new ArrayList<>();
-									 candidateMap.put(rctx,L);
-									}
-								L.add(best);
-								candidates.add(best);
-								}
-							else
-								{
-								best.variants.add(ctx);
-								}
-								
-							}
+
+					
+					for(BamInfo bi:bams) {
+						scanSV(bi,ssr,exclude_intervals,main_contig_converter,candidates,candidateMap);
 						}
+					
+					
+						
 					if(debug_flag) {
 						LOG.debug(" chromosome "+ssr.getContig()+" N="+candidates.size());
 						}
-					for(Candidate c: candidates) {
-						vcw.add(c.make());
+					
+					for(VariantContext ctx : candidates.stream().map(C->C.make()).sorted(new VariantContextComparator(main_dict)).collect(Collectors.toList())) {
+						vcw.add(ctx);
 						}
 					
-					sorter.cleanup();
 					}
 				}
 			

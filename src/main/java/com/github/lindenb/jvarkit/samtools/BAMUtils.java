@@ -47,7 +47,7 @@ public class BAMUtils {
 
 public static Locatable getMateInterval(final SAMRecord rec) {
 	if(!rec.getReadPairedFlag()) throw new IllegalStateException("read is not paired");
-	if(!rec.getMateUnmappedFlag()) throw new IllegalStateException("mate is not mapped");
+	if(rec.getMateUnmappedFlag()) throw new IllegalStateException("mate is not mapped");
 	return  new SimpleInterval(
 			rec.getMateReferenceName(),
 			rec.getMateAlignmentStart(),
@@ -93,7 +93,7 @@ public static OptionalInt getMateQuality(final SAMRecord rec0) {
 	if(!rec0.hasAttribute(SAMTag.MQ)) return OptionalInt.empty();
 	final Object o = rec0.getAttribute(SAMTag.MQ);
 	if(o==null || !(o instanceof Number)) return OptionalInt.empty();
-	return OptionalInt.of(Number.class.cast(rec0).intValue());
+	return OptionalInt.of(Number.class.cast(o).intValue());
 	}
 
 /**
