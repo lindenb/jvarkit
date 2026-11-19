@@ -21,10 +21,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-
-History:
-* 2014 creation
-
 */
 package com.github.lindenb.jvarkit.log;
 
@@ -37,7 +33,7 @@ public interface Logger  {
 public enum Level {DEBUG,INFO,WARN,SEVERE,FATAL}
 
 
-public static Logger of(Class<?> clazz) {
+public static Logger of(final Class<?> clazz) {
 	final DefaultLogger logger = new DefaultLogger(clazz);
 	return logger;
 	}
@@ -81,7 +77,7 @@ public default Logger warn(final Object err) {
 public default Logger fatal(final Object err) {
 	return log(Level.FATAL,err);
 	}
-public default Logger log(Logger.Level level,final Object o) {
+public default Logger log(final Logger.Level level,final Object o) {
 	if(o==null)
 		{
 		return this.log(level, "null",null);
@@ -96,7 +92,7 @@ public default Logger log(Logger.Level level,final Object o) {
 		return this.log(level, String.valueOf(o), null);
 		}
 	}	
-public  Logger log(Logger.Level level,final Object msg,final Throwable err);	
+public  Logger log(final Logger.Level level,final Object msg,final Throwable err);	
 
 public Logger setLevel(Level level);
 public default Logger setLevel(String level) {

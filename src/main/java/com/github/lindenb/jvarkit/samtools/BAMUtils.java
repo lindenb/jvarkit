@@ -25,20 +25,36 @@ SOFTWARE.
 package com.github.lindenb.jvarkit.samtools;
 
 import java.nio.file.Path;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.StringUtils;
+import com.github.lindenb.jvarkit.locatable.SimpleInterval;
 
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMTag;
 import htsjdk.samtools.SAMUtils;
+import htsjdk.samtools.util.Locatable;
 import htsjdk.samtools.util.StringUtil;
 
 /** utilities for samtools */
 public class BAMUtils {
+	
+	/** return mate interval using BAMUtils.getMateEnd*/
+
+public static Locatable getMateInterval(final SAMRecord rec) {
+	if(!rec.getReadPairedFlag()) throw new IllegalStateException("read is not paired");
+	if(!rec.getMateUnmappedFlag()) throw new IllegalStateException("mate is not mapped");
+	return  new SimpleInterval(
+			rec.getMateReferenceName(),
+			rec.getMateAlignmentStart(),
+			BAMUtils.getMateEnd(rec)
+			);
+	}
+	
 /** get first sample name found in header or return default name */
 public static String getSampleName(final SAMFileHeader hdr,final String defaultName) {
 	return hdr.getReadGroups()
@@ -69,6 +85,17 @@ public static int getMateEnd(final SAMRecord rec0) {
     		rec0.getMateAlignmentStart();
     }
 
+/** get mate mapping quality using SAMTag.MQ  */
+public static OptionalInt getMateQuality(final SAMRecord rec0) {
+	if(!rec0.getReadPairedFlag() || rec0.getMateUnmappedFlag()) {
+		throw new IllegalStateException("asking map quality but not paired or mate unaligned");
+		}
+	if(!rec0.hasAttribute(SAMTag.MQ)) return OptionalInt.empty();
+	final Object o = rec0.getAttribute(SAMTag.MQ);
+	if(o==null || !(o instanceof Number)) return OptionalInt.empty();
+	return OptionalInt.of(Number.class.cast(rec0).intValue());
+	}
+
 /**
  * Strip mapping information the mate SAMRecord.
  */
@@ -79,6 +106,7 @@ public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
     rec.setMateReferenceIndex(SAMRecord.NO_ALIGNMENT_REFERENCE_INDEX);
     rec.setMateAlignmentStart(SAMRecord.NO_ALIGNMENT_START);
     rec.setAttribute(SAMTag.MC, null);
+    rec.setAttribute(SAMTag.MQ, null);
     return rec;
 	}
 
