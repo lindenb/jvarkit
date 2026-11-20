@@ -626,7 +626,7 @@ public class MiniSVCaller extends Launcher
 			final IntervalTreeMap<List<Candidate>> candidateMap
 			) throws IOException {
 		if(debug_flag) {
-			LOG.debug("Scanning chromosome "+ssr.getContig()+" for "+bi.sample);
+			LOG.debug("Scanning chromosome "+chromosome.getContig()+" for "+bi.sample);
 			}
 		final Pattern contigRegex = Pattern.compile(this.chromRegex);
 
