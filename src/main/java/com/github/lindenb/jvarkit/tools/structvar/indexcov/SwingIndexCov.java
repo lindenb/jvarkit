@@ -71,6 +71,8 @@ import java.util.Random;
 import java.util.Set;
 import java.util.Vector;
 import java.util.stream.Collectors;
+import java.util.stream.DoubleStream;
+import java.util.stream.IntStream;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
@@ -102,6 +104,7 @@ import javax.swing.filechooser.FileFilter;
 
 import org.apache.commons.jexl2.JexlContext;
 import org.apache.commons.jexl2.Script;
+import org.apache.commons.math3.stat.descriptive.rank.Median;
 
 import com.beust.jcommander.Parameter;
 import com.github.lindenb.jvarkit.bed.BedLineReader;
@@ -209,14 +212,20 @@ public class SwingIndexCov extends Launcher {
 			this.converted = new BitSet(tokens.length);
 			this.values = new float[tokens.length];
 			}
+		public DoubleStream stream() {
+			return IntStream.range(3, size()).mapToDouble(IDX->get(IDX));
+			}
 		public float get(int col) {
 			if(col<3) throw new IndexOutOfBoundsException("bad index ("+col+"<3)");
-			if(col>=this.tokens.length) throw new IndexOutOfBoundsException("bad index ("+col+">"+this.tokens.length+")");
+			if(col>=size()) throw new IndexOutOfBoundsException("bad index ("+col+">="+size()+")");
 			if(!this.converted.get(col)) {
 				values[col]=Float.parseFloat(tokens[col]);
 				this.converted.set(col);
 				}
 			return values[col];
+			}
+		public int getNSamples() {
+			return size()-3;
 			}
 		public int size() {
 			return tokens.length;
@@ -233,6 +242,10 @@ public class SwingIndexCov extends Launcher {
 		public int getEnd() {
 			return Integer.parseInt(tokens[2]);
 			}
+		@Override
+		public String toString() {
+		        return getContig()+":"+getStart()+"-"+getEnd();
+		        }
 		}
 	
 	private static class TabixScanner extends AbstractIterator<Row> implements Closeable {
@@ -244,17 +257,14 @@ public class SwingIndexCov extends Launcher {
 			 this.iter = this.tfr.iterator(interval.getContig(), interval.getStart(),interval.getEnd());
 			}
 		
-		private Row at(int i) {
-			while(i >= buffer.size()) {
-				while(iter.hasNext()) {
+		private Row at(final int i) {
+			while(i >= buffer.size() && this.iter.hasNext()) {
 					final String line = iter.next();
 					if(line==null) break;
 					if(line.startsWith("#")) continue;
 					final String[] tokens = CharSplitter.TAB.split(line);
 					final Row row = new Row(tokens);
-					buffer.add(row);
-					break;
-					}
+					this.buffer.add(row);
 				}
 			return i>=buffer.size()?null:buffer.get(i);
 			}
@@ -263,7 +273,7 @@ public class SwingIndexCov extends Launcher {
 		protected Row advance() {
 			final Row r = at(0);
 			if(r==null) return null;
-			buffer.remove(0);
+			this.buffer.remove(0);
 			return r;
 			}
 		
@@ -658,6 +668,9 @@ public class SwingIndexCov extends Launcher {
 			boolean showNames = false;
 			IntervalTreeMap<Interval> roiTreeMap = null;
 			Sample the_observed_sample;
+			boolean smooth = false;
+			final int smooth_size=4;
+
 			
 			private void updateDrawingArea(final BufferedImage img) {
 				if(this.abort_flag) return;
@@ -787,21 +800,38 @@ public class SwingIndexCov extends Launcher {
 						g.draw(new Line2D.Double(0,y,this.width, y));
 						}
 					}
-				boolean smooth=false;
-				final int smooth_size=3;
+				final Median median = new Median();
 				final List<Row> prev_rows= new ArrayList<>();
 				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval)) {
 					while(!abort_flag && iter.hasNext()) {
 						final Row row = iter.next();
+                        while(this.smooth && prev_rows.size()> this.smooth_size) {
+                                prev_rows.remove(0);
+                               }
+                    
+						if(this.smooth && row.getNSamples()>100) {
+							final long n1= row.stream().filter(V-> V>1.5).count() ;
+							final long n2= row.stream().filter(V-> V<0.5).count() ;
+							if(n1 > (row.getNSamples()/10.0) ||
+								n2 > (row.getNSamples()/10.0) ||
+							   (n1+n2) > (row.getNSamples()/10.0)
+									) 
+									{
+									prev_rows.clear();
+									continue;
+									}
+							}
+						
 						//previous rows on same contig ?
-						if(!prev_rows.isEmpty() && !prev_rows.get(0).contigsMatch(row)) {
+						if(this.smooth && !prev_rows.isEmpty() && !prev_rows.get(0).contigsMatch(row)) {
 							prev_rows.clear();
 							}
 						
+
 						
-						double x0 = pos2pixel(row.getStart());
-						double x1 = pos2pixel(row.getEnd());
-						double[] array_y = new double[samples.size()];;
+						final double x0 = pos2pixel(row.getStart());
+						final double x1 = pos2pixel(row.getEnd());
+						final double[] array_y = new double[samples.size()];;
 
 						//special point ?
 						
@@ -814,19 +844,21 @@ public class SwingIndexCov extends Launcher {
 							final Sample sn = samples.get(i);
 							final int sample_column = sn.getTsvColumn();
 							final float value;
-							if(smooth) {
-								final List<Float> mean= new ArrayList<>();
+							if(this.smooth) {
+
+								final List<Float> mean= new ArrayList<>(this.smooth_size*2+1);
 								for(int x=0;x< prev_rows.size();++x) {
 									mean.add(prev_rows.get(x).get(sample_column));
 									}
 								mean.add( row.get(sample_column));
-								for(int x=0;x< smooth_size;++x) {
-									final Row next_row = iter.at(x);
+								for(int look_ahead =0; look_ahead< this.smooth_size;++look_ahead) {
+									final Row next_row = iter.at(look_ahead);
 									if(next_row==null) break;
 									if(!next_row.contigsMatch(row)) break;
 									mean.add(next_row.get(sample_column));
+
 									}
-								value = (float)mean.stream().mapToDouble(V->V.doubleValue()).average().getAsDouble();
+								value = (float)median.evaluate(mean.stream().mapToDouble(V->V.doubleValue()).toArray());
 								}
 							else
 								{
@@ -852,9 +884,10 @@ public class SwingIndexCov extends Launcher {
 							
 							final double frac = (value - min_cov)/(max_cov-min_cov);
 							final double y;
+
 							
 							if(this.per_sample) {
-								final double bottom_y = top_margin + (sample_height*(i+1)); 
+								final double bottom_y = top_margin + (sample_height*(i+1));
 								final double mid_y = bottom_y - (1.0/(max_cov-min_cov))*sample_height;
 								
 								y= bottom_y - frac*sample_height;
@@ -869,7 +902,7 @@ public class SwingIndexCov extends Launcher {
 								     		(float)((1.5-1.0)/(max_cov-1.0)),
 								     		(float)((2.0-1.0)/(max_cov-1.0))
 								     		};
-									final double top_y = top_margin + (sample_height*(i)); 
+									final double top_y = top_margin + (sample_height*(i));
 									final Point2D p_start = new Point2D.Double(0,mid_y);
 	 								final Point2D p_end = new Point2D.Double(0,top_y);
 	 								grad = new LinearGradientPaint(p_start,p_end, p_dist, p_colors);
@@ -918,6 +951,7 @@ public class SwingIndexCov extends Launcher {
 									}
 								}
 							}
+
 						if(!abort_flag) {
 							/* interesting points at top */
 							final Optional<Color> interesting = this.helper.getColor(all_tsv_indexes, all_tsv_values);
@@ -937,9 +971,11 @@ public class SwingIndexCov extends Launcher {
 						prev_x= x1;
 						prev_y = array_y;
 						
-						prev_rows.add(row);
-						while(prev_rows.size()>smooth_size) {
-							prev_rows.remove(0);
+						if(this.smooth) {
+							prev_rows.add(row);
+							while(prev_rows.size()> this.smooth_size) {
+								prev_rows.remove(0);
+								}
 							}
 						}
 					//plot names
@@ -1690,6 +1726,7 @@ public class SwingIndexCov extends Launcher {
 			plotter.showNames = this.jcboxShowName.isSelected();
 			plotter.roiTreeMap = this.roiTreeMap;
 			plotter.the_observed_sample = this.observed_sample;
+			plotter.smooth = true; ////TODO
 			final List<Sample> L2 = jlistSamples.getSelectedValuesList();
 			plotter.samples = new ArrayList<>();
 			if(L2==null || L2.isEmpty()) {
@@ -1710,20 +1747,21 @@ public class SwingIndexCov extends Launcher {
 			this.currentThread.start();
 			}
 		
-		
 		private final Optional<SimpleInterval> getUserInterval() {
-			final String s = this.jtextFieldLocation.getText().trim();
-			if(StringUtil.isBlank(s)) return Optional.empty();			
+			String s = this.jtextFieldLocation.getText().trim();
+			s = s.replaceAll(",","");
+			if(StringUtil.isBlank(s)) return Optional.empty();
 			try {
-				return new IntervalParser(this.srcDict).
+				final Optional<SimpleInterval> opt= new IntervalParser(this.srcDict).
 					enableWholeContig().
 					apply(s);
+				return opt;
 				}
 			catch(final Throwable err) {
+			    err.printStackTrace();
 				return Optional.empty();
 				}
 			}
-		
 		
 		private void pushHistory() {
 			final Optional<SimpleInterval> optR=  getUserInterval();
