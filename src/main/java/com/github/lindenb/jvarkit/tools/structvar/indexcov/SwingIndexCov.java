@@ -242,6 +242,28 @@ public class SwingIndexCov extends Launcher {
 		public int getEnd() {
 			return Integer.parseInt(tokens[2]);
 			}
+		
+		
+		private void norm() {
+			final double[] v= new double[getNSamples()];
+			for(int i=3;i<size();i++) {
+				v[i-3]=get(i);
+				}
+			double med = new Median().evaluate(v);
+			if(med==0) {
+				Arrays.fill(v,0.0);
+				}
+			else
+				{
+				for(int i=0;i< v.length;++i) {
+					v[i]=v[i]/med;
+					}
+				}
+			for(int i=0;i< v.length;++i) {
+				this.values[i+3]=(float)v[i];
+				}
+			}
+		
 		@Override
 		public String toString() {
 		        return getContig()+":"+getStart()+"-"+getEnd();
@@ -251,10 +273,12 @@ public class SwingIndexCov extends Launcher {
 	private static class TabixScanner extends AbstractIterator<Row> implements Closeable {
 		private final TabixFileReader tfr;
 		private final Iterator<String> iter;
+		private boolean h_norm;
 		private List<Row> buffer=new ArrayList<>();
-		TabixScanner(final String tabixUri,final Locatable interval) throws IOException {
+		TabixScanner(final String tabixUri,final Locatable interval,boolean h_norm) throws IOException {
 			 this.tfr = new TabixFileReader(tabixUri);
 			 this.iter = this.tfr.iterator(interval.getContig(), interval.getStart(),interval.getEnd());
+			 this.h_norm = h_norm;
 			}
 		
 		private Row at(final int i) {
@@ -264,6 +288,7 @@ public class SwingIndexCov extends Launcher {
 					if(line.startsWith("#")) continue;
 					final String[] tokens = CharSplitter.TAB.split(line);
 					final Row row = new Row(tokens);
+					if(this.h_norm) row.norm();
 					this.buffer.add(row);
 				}
 			return i>=buffer.size()?null:buffer.get(i);
@@ -802,7 +827,7 @@ public class SwingIndexCov extends Launcher {
 					}
 				final Median median = new Median();
 				final List<Row> prev_rows= new ArrayList<>();
-				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval)) {
+				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval,this.smooth)) {
 					while(!abort_flag && iter.hasNext()) {
 						final Row row = iter.next();
                         while(this.smooth && prev_rows.size()> this.smooth_size) {
