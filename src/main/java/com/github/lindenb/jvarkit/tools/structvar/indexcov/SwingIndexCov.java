@@ -238,22 +238,33 @@ public class SwingIndexCov extends Launcher {
 	private static class TabixScanner extends AbstractIterator<Row> implements Closeable {
 		private final TabixFileReader tfr;
 		private final Iterator<String> iter;
+		private List<Row> buffer=new ArrayList<>();
 		TabixScanner(final String tabixUri,final Locatable interval) throws IOException {
 			 this.tfr = new TabixFileReader(tabixUri);
 			 this.iter = this.tfr.iterator(interval.getContig(), interval.getStart(),interval.getEnd());
 			}
 		
+		private Row at(int i) {
+			while(i >= buffer.size()) {
+				while(iter.hasNext()) {
+					final String line = iter.next();
+					if(line==null) break;
+					if(line.startsWith("#")) continue;
+					final String[] tokens = CharSplitter.TAB.split(line);
+					final Row row = new Row(tokens);
+					buffer.add(row);
+					break;
+					}
+				}
+			return i>=buffer.size()?null:buffer.get(i);
+			}
+		
 		@Override
 		protected Row advance() {
-			while(iter.hasNext()) {
-				final String line = iter.next();
-				if(line==null) return null;
-				if(line.startsWith("#")) continue;
-				final String[] tokens = CharSplitter.TAB.split(line);
-				final Row row = new Row(tokens);
-				return row;
-				}
-			return null;
+			final Row r = at(0);
+			if(r==null) return null;
+			buffer.remove(0);
+			return r;
 			}
 		
 		
@@ -776,11 +787,17 @@ public class SwingIndexCov extends Launcher {
 						g.draw(new Line2D.Double(0,y,this.width, y));
 						}
 					}
+				boolean smooth=false;
+				final int smooth_size=3;
+				final List<Row> prev_rows= new ArrayList<>();
 				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval)) {
 					while(!abort_flag && iter.hasNext()) {
 						final Row row = iter.next();
-						Row next_row  = iter.hasNext()?iter.peek():null;
-						if(next_row!=null && !(next_row.contigsMatch(row) && next_row.withinDistanceOf(row, 10))  ) next_row=null;
+						//previous rows on same contig ?
+						if(!prev_rows.isEmpty() && !prev_rows.get(0).contigsMatch(row)) {
+							prev_rows.clear();
+							}
+						
 						
 						double x0 = pos2pixel(row.getStart());
 						double x1 = pos2pixel(row.getEnd());
@@ -795,7 +812,26 @@ public class SwingIndexCov extends Launcher {
 						
 						for(int i=0;i< samples.size() && !abort_flag;i++) {
 							final Sample sn = samples.get(i);
-							final float value =row.get(sn.getTsvColumn());
+							final int sample_column = sn.getTsvColumn();
+							final float value;
+							if(smooth) {
+								final List<Float> mean= new ArrayList<>();
+								for(int x=0;x< prev_rows.size();++x) {
+									mean.add(prev_rows.get(x).get(sample_column));
+									}
+								mean.add( row.get(sample_column));
+								for(int x=0;x< smooth_size;++x) {
+									final Row next_row = iter.at(x);
+									if(next_row==null) break;
+									if(!next_row.contigsMatch(row)) break;
+									mean.add(next_row.get(sample_column));
+									}
+								value = (float)mean.stream().mapToDouble(V->V.doubleValue()).average().getAsDouble();
+								}
+							else
+								{
+								value = row.get(sample_column);
+								}
 							all_tsv_values[i] = value;
 							all_tsv_indexes[i] = sn.getTsvColumn();
 							if(all_tsv_indexes[i]<3) throw new IllegalArgumentException("bad index "+all_tsv_indexes[i]);
@@ -900,6 +936,11 @@ public class SwingIndexCov extends Launcher {
 							}
 						prev_x= x1;
 						prev_y = array_y;
+						
+						prev_rows.add(row);
+						while(prev_rows.size()>smooth_size) {
+							prev_rows.remove(0);
+							}
 						}
 					//plot names
 					for(String sn:sample2best.keySet()) {
