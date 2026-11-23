@@ -25,6 +25,10 @@ Usage: swingindexcov [options] Files
     --jexl
       JEXL code for highlighting. JEXL stands for Java EXpression Language.  
       See https://commons.apache.org/proper/commons-jexl/reference/syntax.html
+    --n-random
+      When looking at a specific sample, choose 'x' random sample to display 
+      alongside. <0 to disable.
+      Default: 10
     -R, --reference
       A SAM Sequence dictionary source: it can be a *.dict file, a fasta file 
       indexed with 'picard CreateSequenceDictionary' or 'samtools dict', or 

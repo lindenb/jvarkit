@@ -42,6 +42,7 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -64,6 +65,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.Vector;
 import java.util.stream.Collectors;
@@ -91,6 +93,7 @@ import javax.swing.JSeparator;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileFilter;
@@ -176,7 +179,7 @@ END_DOC
 		description="indexcov visualization",
 		keywords={"cnv","duplication","deletion","sv"},
 		creationDate="2020511",
-		modificationDate="20260926",
+		modificationDate="20261123",
 		jvarkit_amalgamion = true,
 		menu="CNV/SV"
 		)
@@ -191,7 +194,10 @@ public class SwingIndexCov extends Launcher {
 	private Path roiBedPath = null;
 	@Parameter(names={"--jexl"},description="JEXL code for highlighting. "+BaseJexlHandler.OPT_WHAT_IS_JEXL)
 	private Path jexlCode = null;
-
+	@Parameter(names={"--n-random"},description="When looking at a specific sample, choose 'x' random sample to display alongside. <0 to disable.")
+	private int choose_n_random_samples_for_observed = 10;
+	
+	
 	
 	public static abstract class Helper {
 		public abstract void initialize(final String[] header);
@@ -423,7 +429,8 @@ public class SwingIndexCov extends Launcher {
 		private final SwingGff3TableModel gff3TableModel;
 		private final IntervalTreeMap<Interval> roiTreeMap = new IntervalTreeMap<Interval>();// genes of interest
 		private final AbstractGenericTableModel<Interval> roiTableModel;
-
+		private Sample observed_sample = null;
+		private final int choose_n_random_samples_for_observed;
 		private static class Sample {
 			private final String _srcName;
 			final String displayName;
@@ -446,6 +453,16 @@ public class SwingIndexCov extends Launcher {
 			/** index in TSV, must be >=3 */
 			public int getTsvColumn() {
 				return this.column_in_tsv;
+				}
+			@Override
+			public int hashCode() {
+				return Integer.hashCode(column_in_tsv);
+				}
+			@Override
+			public boolean equals(Object obj) {
+				if(obj==this) return true;
+				if(obj==null || !(obj instanceof Sample)) return false; 
+				return column_in_tsv==Sample.class.cast(obj).column_in_tsv;
 				}
 			@Override
 			public String toString() {
@@ -563,6 +580,7 @@ public class SwingIndexCov extends Launcher {
 			Helper helper = null;
 			boolean showNames = false;
 			IntervalTreeMap<Interval> roiTreeMap = null;
+			Sample the_observed_sample;
 			
 			private void updateDrawingArea(final BufferedImage img) {
 				if(this.abort_flag) return;
@@ -721,6 +739,19 @@ public class SwingIndexCov extends Launcher {
 							if(all_tsv_indexes[i]<3) throw new IllegalArgumentException("bad index "+all_tsv_indexes[i]);
 							
 							
+							final Color sample_color ;
+							if(this.the_observed_sample ==null) {
+								sample_color=samples.get(i).color;
+								}
+							else if(sn.equals(this.the_observed_sample)) {
+								sample_color = Color.RED;
+								}
+							else
+								{
+								//something blue
+								sample_color =  Color.getHSBColor(0.5f+0.1f*((float) i / (float)samples.size()), 0.85f, 1.0f);
+								}
+							
 							final double frac = (value - min_cov)/(max_cov-min_cov);
 							final double y;
 							
@@ -762,13 +793,13 @@ public class SwingIndexCov extends Launcher {
 								g.fill(rec);
 								g.setPaint(oldPaint);
 								if(x1-x0>3) {
-									g.setColor(samples.get(i).color);
+									g.setColor(sample_color);
 									g.draw(rec);
 									}
 								}
 							else
 								{
-								g.setColor(samples.get(i).color);
+								g.setColor(sample_color);
 								y = this.height - ((value - min_cov)/(max_cov-min_cov)) * sample_height;
 								if(prev_y!=null) {
 									g.draw(new Line2D.Double(prev_x, prev_y[i], prev_x, y));
@@ -830,13 +861,15 @@ public class SwingIndexCov extends Launcher {
 				final String tabixFileUri,
 				final String gff3path,
 				final Path roiBedPath,
-				final Helper helper
+				final Helper helper,
+				final int choose_n_random_samples_for_observed
 				) throws IOException {
 			super(SwingIndexCov.class.getSimpleName());
 			super.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 			this.tabixFileUri = tabixFileUri;
 			this.gff3Path = gff3path;
 			this.helper = helper;
+			this.choose_n_random_samples_for_observed=choose_n_random_samples_for_observed;
 			final JMenuBar menuBar = new JMenuBar();
 			setJMenuBar(menuBar);
 			JMenu menu=new JMenu("File");
@@ -862,6 +895,118 @@ public class SwingIndexCov extends Launcher {
 					}
 				}));
 			menuBar.add(this.jmenuHyperlinks = new JMenu("Hyperlinks"));
+			
+			/* begin stuff for "observed sample" */
+			if(choose_n_random_samples_for_observed>=0) {
+				menu = new JMenu("One Sample");
+				menuBar.add(menu);
+				AbstractAction action = new AbstractAction("Find Sample...") {
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						String sample_name=JOptionPane.showInputDialog(XFrame.this.drawingArea, "select sample...",observed_sample==null?"":observed_sample.getDisplayName());
+						if(StringUtils.isBlank(sample_name))return;
+						sample_name= sample_name.toLowerCase();
+						Sample sel_sample =null;
+						int start=-1;
+						for(int i=0;i<  jlistSamples.getModel().getSize() && observed_sample!=null;i++) {
+							if(jlistSamples.getModel().getElementAt(i).equals(observed_sample)) {
+								start=i;
+								break;
+								}
+							}
+						
+						for(int i=start+1;i<  jlistSamples.getModel().getSize();i++) {
+							final Sample sn = jlistSamples.getModel().getElementAt(i);
+							if(sn.getDisplayName().toLowerCase().contains(sample_name)) {
+								sel_sample=sn;
+								break;
+								}
+							}
+						if(sel_sample==null && start>=0) {
+							for(int i=0; i<=start && i<  jlistSamples.getModel().getSize();i++) {
+								final Sample sn = jlistSamples.getModel().getElementAt(i);
+								if(sn.getDisplayName().toLowerCase().contains(sample_name)) {
+									sel_sample = sn;
+									break;
+									}
+								}
+							}
+						if(sel_sample==null) {
+							JOptionPane.showMessageDialog(
+									XFrame.this.drawingArea,
+									"Cannot find "+sample_name,
+									"Not found",
+									JOptionPane.WARNING_MESSAGE,
+									null
+									);
+							}
+						else
+							{
+							updateObservedSample(sel_sample);
+							}
+						}
+					};
+				action.putValue( Action.SHORT_DESCRIPTION, "Find Sample by name." );
+				action.putValue( Action.MNEMONIC_KEY, KeyEvent.VK_F );
+				action.putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK )  );
+				menu.add(new JMenuItem(action));
+	
+				// select next observed sample
+				action=new AbstractAction("Next Sample") {
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						Sample new_observed_sample;
+						if(jlistSamples.getSelectionModel().isSelectionEmpty() || observed_sample==null) {
+							new_observed_sample = jlistSamples.getModel().getElementAt(0);
+							}
+						else
+							{
+							//find next observed sample
+							int i=0;
+							for(i=0;i<  jlistSamples.getModel().getSize();i++) {
+								if(jlistSamples.getModel().getElementAt(i)==observed_sample) {
+									i=i+1;
+									break;
+									}
+								}
+							if(i>=jlistSamples.getModel().getSize()) {
+								i=0;
+								}
+							if(i<jlistSamples.getModel().getSize()) {
+								new_observed_sample  = jlistSamples.getModel().getElementAt(i);
+								}
+							else
+								{
+								new_observed_sample = null;
+								}
+							}
+						updateObservedSample(new_observed_sample);
+						}
+					};
+				action.putValue( Action.SHORT_DESCRIPTION, "Change the next 'observed' sample. Display 'n' random samples" );
+				action.putValue( Action.MNEMONIC_KEY, KeyEvent.VK_N );
+				action.putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_N, KeyEvent.CTRL_DOWN_MASK )  );
+				menu.add(new JMenuItem(action));
+				// select next observed sample
+				action=new AbstractAction("Random for Sample") {
+					@Override
+					public void actionPerformed(final ActionEvent e) {
+						final Sample new_observed_sample;
+						if(jlistSamples.getSelectionModel().isSelectionEmpty() || observed_sample==null) {
+							new_observed_sample = jlistSamples.getModel().getElementAt(0);
+							}
+						else
+							{
+							new_observed_sample = observed_sample;
+							}
+						updateObservedSample(new_observed_sample);
+						}
+					};
+				action.putValue( Action.MNEMONIC_KEY, KeyEvent.VK_R );
+				action.putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_R, KeyEvent.CTRL_DOWN_MASK )  );
+				action.putValue( Action.SHORT_DESCRIPTION, "reload the 'observed' sample. Display 'n' random samples" );
+				menu.add(new JMenuItem(action));
+				} /* end stuff for "observed sample" */
 			
 			this.srcDict = srcDict;
 			
@@ -890,6 +1035,20 @@ public class SwingIndexCov extends Launcher {
 					}
 				this.jlistSamples = new JList<Sample>(vSamples);
 				this.jlistSamples.getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+				
+				if(choose_n_random_samples_for_observed>=0) {
+					/* check if there is only one sample, if true, set the value of observed sample */
+					this.jlistSamples.addListSelectionListener(AE->{
+						if(AE.getValueIsAdjusting()) return;
+						if(this.jlistSamples.getSelectionModel().getSelectedItemsCount()!=1) {
+							XFrame.this.observed_sample=null;
+							}
+						else
+							{
+							XFrame.this.observed_sample=this.jlistSamples.getSelectedValue();
+							}
+						});
+					}
 				this.jlistSamples.addListSelectionListener(AE->samplesSelectionchanged());
 				this.jlistSamples.setCellRenderer(new DefaultListCellRenderer() {
 					public Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
@@ -1308,6 +1467,49 @@ public class SwingIndexCov extends Launcher {
 			this.gff3TableModel.setRows(lines);
 			}
 		
+		/** 'observed' sample will, change, choose 10 randoms and update gui */
+		private void updateObservedSample(final Sample sample) {
+			if(choose_n_random_samples_for_observed<0) {
+				observed_sample=null;
+				return;
+				}
+			else if(sample==null ) {
+				observed_sample=null;
+				jlistSamples.getSelectionModel().clearSelection();
+				}
+			else
+				{
+				final Random random=new Random(System.currentTimeMillis());
+				final List<Integer> remains_indices = new ArrayList<>(this.jlistSamples.getModel().getSize());
+				final List<Integer> new_selected_indices= new ArrayList<>(this.choose_n_random_samples_for_observed);
+				// save all samples in list 'remains'
+				for(int i=0;i< this.jlistSamples.getModel().getSize();++i) {
+					final Sample sn=this.jlistSamples.getModel().getElementAt(i);
+					// add all but observed sample
+					if(sn!=sample)  {
+						remains_indices.add(i);
+						}
+					else
+						{
+						new_selected_indices.add(i);
+						}
+					}
+				// shfulle list
+				Collections.shuffle(remains_indices,random);
+				// choose n random items
+				while(this.choose_n_random_samples_for_observed >0 && 
+					new_selected_indices.size()< this.choose_n_random_samples_for_observed && !remains_indices.isEmpty()) {
+					final Integer idx =remains_indices.get(remains_indices.size()-1);
+					remains_indices.remove(remains_indices.size()-1);
+					new_selected_indices.add(idx);
+					}
+				final int new_indices[] = new_selected_indices.stream().mapToInt(V->V.intValue()).sorted().toArray();
+				jlistSamples.setSelectedIndices(new_indices);
+				}
+			samplesSelectionchanged();
+			observed_sample=sample;
+			}
+		
 		private void samplesSelectionchanged() {
 			this.offscreen=null;
 			this.drawingArea.repaint();
@@ -1364,6 +1566,7 @@ public class SwingIndexCov extends Launcher {
 			plotter.helper = this.helper;
 			plotter.showNames = this.jcboxShowName.isSelected();
 			plotter.roiTreeMap = this.roiTreeMap;
+			plotter.the_observed_sample = this.observed_sample;
 			final List<Sample> L2 = jlistSamples.getSelectedValuesList();
 			plotter.samples = new ArrayList<>();
 			if(L2==null || L2.isEmpty()) {
@@ -1498,7 +1701,13 @@ public class SwingIndexCov extends Launcher {
 				SequenceDictionaryUtils.extractRequired(this.dictSource)
 				;
 			try {
-				final XFrame frame = new XFrame(dict,input.toString(),this.gff3Path,this.roiBedPath,helper);
+				final XFrame frame = new XFrame(
+						dict,input.toString(),
+						this.gff3Path,
+						this.roiBedPath,
+						helper,
+						this.choose_n_random_samples_for_observed
+						);
 				SwingUtilities.invokeLater(()->{
 					final Dimension dim= Toolkit.getDefaultToolkit().getScreenSize();
 					frame.setBounds(50, 50, dim.width-100, dim.height-100);
