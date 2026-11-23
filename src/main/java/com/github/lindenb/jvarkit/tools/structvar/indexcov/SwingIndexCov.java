@@ -51,6 +51,7 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
@@ -58,6 +59,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -125,6 +127,7 @@ import com.github.lindenb.jvarkit.util.swing.ColorUtils;
 
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
+import htsjdk.samtools.util.AbstractIterator;
 import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.util.Interval;
 import htsjdk.samtools.util.IntervalTreeMap;
@@ -197,6 +200,68 @@ public class SwingIndexCov extends Launcher {
 	@Parameter(names={"--n-random"},description="When looking at a specific sample, choose 'x' random sample to display alongside. <0 to disable.")
 	private int choose_n_random_samples_for_observed = 10;
 	
+	private static class Row implements Locatable {
+		private final String[] tokens;
+		private final BitSet converted;
+		private final float[] values;
+		Row(final String[] tokens) {
+			this.tokens= tokens;
+			this.converted = new BitSet(tokens.length);
+			this.values = new float[tokens.length];
+			}
+		public float get(int col) {
+			if(col<3) throw new IndexOutOfBoundsException("bad index ("+col+"<3)");
+			if(col>=this.tokens.length) throw new IndexOutOfBoundsException("bad index ("+col+">"+this.tokens.length+")");
+			if(!this.converted.get(col)) {
+				values[col]=Float.parseFloat(tokens[col]);
+				this.converted.set(col);
+				}
+			return values[col];
+			}
+		public int size() {
+			return tokens.length;
+			}
+		@Override
+		public String getContig() {
+			return tokens[0];
+			}
+		@Override
+		public int getStart() {
+			return Integer.parseInt(tokens[1]);
+			}
+		@Override
+		public int getEnd() {
+			return Integer.parseInt(tokens[2]);
+			}
+		}
+	
+	private static class TabixScanner extends AbstractIterator<Row> implements Closeable {
+		private final TabixFileReader tfr;
+		private final Iterator<String> iter;
+		TabixScanner(final String tabixUri,final Locatable interval) throws IOException {
+			 this.tfr = new TabixFileReader(tabixUri);
+			 this.iter = this.tfr.iterator(interval.getContig(), interval.getStart(),interval.getEnd());
+			}
+		
+		@Override
+		protected Row advance() {
+			while(iter.hasNext()) {
+				final String line = iter.next();
+				if(line==null) return null;
+				if(line.startsWith("#")) continue;
+				final String[] tokens = CharSplitter.TAB.split(line);
+				final Row row = new Row(tokens);
+				return row;
+				}
+			return null;
+			}
+		
+		
+		@Override
+		public void close()  {
+			 this.tfr.close();
+			}
+		}
 	
 	
 	public static abstract class Helper {
@@ -430,6 +495,7 @@ public class SwingIndexCov extends Launcher {
 		private final IntervalTreeMap<Interval> roiTreeMap = new IntervalTreeMap<Interval>();// genes of interest
 		private final AbstractGenericTableModel<Interval> roiTableModel;
 		private Sample observed_sample = null;
+		private final JMenu jmenu_observed_sample;
 		private final int choose_n_random_samples_for_observed;
 		private static class Sample {
 			private final String _srcName;
@@ -710,18 +776,14 @@ public class SwingIndexCov extends Launcher {
 						g.draw(new Line2D.Double(0,y,this.width, y));
 						}
 					}
-				
-				try(TabixFileReader tfr = new TabixFileReader(this.tabixUri)) {
-					final Iterator<String> iter = tfr.iterator(this.interval.getContig(), this.interval.getStart(), this.interval.getEnd());
+				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval)) {
 					while(!abort_flag && iter.hasNext()) {
-						final String line = iter.next();
-						if(line==null) break;
-						if(line.startsWith("#")) continue;
-						final String[] tokens = CharSplitter.TAB.split(line);
-						final Locatable loc =  new SimpleInterval(tokens[0], Integer.parseInt(tokens[1]),  Integer.parseInt(tokens[2]));
+						final Row row = iter.next();
+						Row next_row  = iter.hasNext()?iter.peek():null;
+						if(next_row!=null && !(next_row.contigsMatch(row) && next_row.withinDistanceOf(row, 10))  ) next_row=null;
 						
-						double x0 = pos2pixel(loc.getStart());
-						double x1 = pos2pixel(loc.getEnd());
+						double x0 = pos2pixel(row.getStart());
+						double x1 = pos2pixel(row.getEnd());
 						double[] array_y = new double[samples.size()];;
 
 						//special point ?
@@ -733,7 +795,7 @@ public class SwingIndexCov extends Launcher {
 						
 						for(int i=0;i< samples.size() && !abort_flag;i++) {
 							final Sample sn = samples.get(i);
-							final float value = Float.parseFloat(tokens[sn.getTsvColumn()]);
+							final float value =row.get(sn.getTsvColumn());
 							all_tsv_values[i] = value;
 							all_tsv_indexes[i] = sn.getTsvColumn();
 							if(all_tsv_indexes[i]<3) throw new IllegalArgumentException("bad index "+all_tsv_indexes[i]);
@@ -899,8 +961,22 @@ public class SwingIndexCov extends Launcher {
 			/* begin stuff for "observed sample" */
 			if(choose_n_random_samples_for_observed>=0) {
 				menu = new JMenu("One Sample");
+				this.jmenu_observed_sample = menu;
 				menuBar.add(menu);
-				AbstractAction action = new AbstractAction("Find Sample...") {
+				AbstractAction action = new AbstractAction("Select All") {
+					@Override
+					public void actionPerformed(ActionEvent e) {
+						jlistSamples.getSelectionModel().clearSelection();
+						updateObservedSample(null);
+						}
+					};
+				action.putValue( Action.SHORT_DESCRIPTION, "Select all" );
+				action.putValue( Action.MNEMONIC_KEY, KeyEvent.VK_A );
+				action.putValue( Action.ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_A, KeyEvent.CTRL_DOWN_MASK )  );
+				menu.add(new JMenuItem(action));
+
+				
+				action = new AbstractAction("Find Sample...") {
 					@Override
 					public void actionPerformed(ActionEvent e) {
 						String sample_name=JOptionPane.showInputDialog(XFrame.this.drawingArea, "select sample...",observed_sample==null?"":observed_sample.getDisplayName());
@@ -1007,7 +1083,10 @@ public class SwingIndexCov extends Launcher {
 				action.putValue( Action.SHORT_DESCRIPTION, "reload the 'observed' sample. Display 'n' random samples" );
 				menu.add(new JMenuItem(action));
 				} /* end stuff for "observed sample" */
-			
+			else
+				{
+				this.jmenu_observed_sample = null;
+				}
 			this.srcDict = srcDict;
 			
 			try(TabixFileReader tbr = new TabixFileReader(tabixFileUri)) {
@@ -1508,6 +1587,9 @@ public class SwingIndexCov extends Launcher {
 				}
 			samplesSelectionchanged();
 			observed_sample=sample;
+			if(this.jmenu_observed_sample!=null) {
+				this.jmenu_observed_sample.setText(observed_sample==null?"Observed Sample":observed_sample.getDisplayName());
+				}
 			}
 		
 		private void samplesSelectionchanged() {
