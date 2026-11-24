@@ -1831,8 +1831,8 @@ all2.add( task("jeter22", type: CompileJVarkit) {
 	});
 
 all.add( task("jeter23", type: CompileJVarkit) {
-	mainClass = "com.github.lindenb.jvarkit.tools.minisvcaller.MiniSVCaller"
-	jarLibs = combineLibs("htsjdk","testng","jcommander","math")
+	mainClass = "com.github.lindenb.jvarkit.tools.newick2graph.NewickToGraph"
+	jarLibs = combineLibs("htsjdk","testng","jcommander","gson")
 	});
  
 /** bottom task */

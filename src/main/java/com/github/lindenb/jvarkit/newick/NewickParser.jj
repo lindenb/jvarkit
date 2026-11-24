@@ -1,0 +1,196 @@
+/*
+The MIT License (MIT)
+
+Copyright (c) 2026 Pierre Lindenbaum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+options {
+	STATIC=false;
+	DEBUG_TOKEN_MANAGER=false;
+	DEBUG_PARSER=false;
+	IGNORE_CASE=false;
+	//LOOKAHEAD = 3;
+	}
+
+PARSER_BEGIN(NewickParser)
+package com.github.lindenb.jvarkit.newick;
+import com.github.lindenb.jvarkit.lang.StringUtils;
+import java.util.OptionalDouble;
+import java.util.Optional;
+
+@SuppressWarnings("unused")
+class NewickParser {
+ private static long ID_GENERATOR=0L;
+ private static final class NodeImpl implements  NewickTree.Node {
+ 		private final long id = ++ID_GENERATOR;
+        String label=null;
+        OptionalDouble length = OptionalDouble.empty();
+        NodeImpl child = null;
+        NodeImpl next = null;
+        
+        @Override
+        public int hashCode() {
+        	return Long.hashCode(ID_GENERATOR);
+        	}
+        	
+        @Override
+        public boolean equals(Object o) {
+        	if(o==this) return true;
+        	if(o==null || !(o instanceof NodeImpl)) return false;
+        	return this.id == NodeImpl.class.cast(o).id;
+        	}
+        
+        @Override
+        public  Optional<String> getLabel() {
+            return Optional.ofNullable(label);
+        	}
+        @Override
+        public OptionalDouble getDistance() {
+        	return length;
+        	}
+        @Override
+        public NewickTree.Node getFirstChild() {
+        	return child;
+        	}
+        @Override
+        public NewickTree.Node getNextSibling() {
+        	return next;
+        	}
+        
+        private StringBuilder toString(StringBuilder sb) {
+        	if(hasChildNodes()) {
+	        	sb.append("(");
+	        	for(NodeImpl c=child;c!=null;c=c.next) {
+		        	if(c!=child) sb.append(",");
+		        	c.toString(sb);
+		        	}
+	        	sb.append(")");
+	        	}
+        	if(hasLabel()) sb.append(getLabel().get());
+        	if(hasDistance()) {sb.append(":").append(getDistance().getAsDouble());}
+        	return sb;
+        	}
+        @Override
+        public String toString() {
+        	return toString(new StringBuilder()).append(";").toString();
+        	}	
+        	
+    }
+
+
+
+    
+
+
+}
+PARSER_END(NewickParser)
+
+SKIP :
+{
+    " "
+  | "\t"
+  | "\n"
+  | "\r"
+}
+
+TOKEN :
+{
+    < OPAR: "(" >
+  | < CPAR: ")" >
+  | < COMMA: "," >
+  | < COLON: ":" >
+  | < SEMICOLON: ";" >
+  | < QUOTED: "\"" ( "\\" ~[] | ~["\"", "\\"] )* "\"" >
+  | < SQUOTED: "'" ( "\\" ~[] | ~["'", "\\"] )* "'" >
+  | < NUMBER:  (["+", "-"])?
+        (["0"-"9"])+
+        ("." (["0"-"9"])+ (["e", "E"] (["0"-"9"])+)?)?
+    >
+  | < LABEL:
+        ["A"-"Z", "a"-"z", "_"]
+        (["A"-"Z", "a"-"z", "0"-"9", "_"])*
+    >
+}
+
+NewickTree input() :
+{
+    NodeImpl root=new NodeImpl();
+    String name;
+    OptionalDouble distance = OptionalDouble.empty();
+}
+{
+    root.child = descendant_list()
+    [ name = label() { root.label = name; } ]
+    [  <COLON> distance = floating() { root.length = distance; } ]
+    <SEMICOLON>
+    <EOF>
+    { return new NewickTree(root); }
+}
+
+private NodeImpl descendant_list() : { NodeImpl first=null; NodeImpl last=null; NodeImpl curr=null; }
+{
+    <OPAR>
+    first = subtree()  { last = first; }
+    	(
+    	<COMMA>  curr = subtree()   { last.next = curr; last = curr; }
+    	)*
+    <CPAR>
+    { return first; }
+}
+
+private NodeImpl subtree() : { final NodeImpl root= new NodeImpl() ; NodeImpl children; String name;  OptionalDouble num = OptionalDouble.empty();}
+{
+    (
+        children = descendant_list()
+        {
+            root.child = children;
+        }
+        [ name = label() { root.label = name; } ]
+        [   <COLON>  num = floating() { root.length = num; } ]
+        { return root; }
+      |
+        name = label()
+        {
+            root.label = name;
+        }
+        [ <COLON> num =   floating() { root.length = num; } ]
+        { return root; }
+    )
+}
+
+private String label() : { Token token;}
+	{
+	    (
+	        token = <LABEL> {return token.image;} 
+	      | token = <QUOTED>
+	      | token = <SQUOTED>
+	    )
+	    { return  StringUtils.unescapeC(token.image); }
+	}
+
+private OptionalDouble floating() :
+{
+    Token token;
+}
+{
+   token = <NUMBER>
+    { return OptionalDouble.of(Double.parseDouble(token.image)); }
+}

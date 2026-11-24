@@ -1,0 +1,104 @@
+/*
+The MIT License (MIT)
+
+Copyright (c) 2026 Pierre Lindenbaum
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+*/
+package com.github.lindenb.jvarkit.newick;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.Set;
+
+import com.github.lindenb.jvarkit.io.IOUtils;
+
+/** Newick Tree */
+public class NewickTree {
+		public  interface Node {
+			public Optional<String> getLabel();
+			public default boolean hasLabel() { return getLabel().isPresent();}
+			public OptionalDouble getDistance();
+			public default boolean hasDistance() { return getDistance().isPresent();}
+			public Node getFirstChild();
+			public Node getNextSibling();
+			public default boolean hasChildNodes() { return getFirstChild()!=null;}
+			};
+		private final Node root;
+		/* package */ NewickTree(Node root) {
+			this.root= Objects.requireNonNull(root);
+			}
+		
+		public Node getRoot() {
+			return this.root;
+			}
+		
+		public Set<Node> getAllNodes() {
+			final Set<Node> set=new HashSet<>();
+			_getAllNodes(set,getRoot());
+			return set;
+			}
+		private void _getAllNodes(Set<Node> set,Node node) {
+			set.add(node);
+			for(Node c=node.getFirstChild();c!=null;c=c.getNextSibling()) {
+				_getAllNodes(set,c);
+				}
+			}
+
+		public int size() {
+			return _size(getRoot());
+			}
+		private int _size(Node node) {
+			int n=1;
+			for(Node c=node.getFirstChild();c!=null;c=c.getNextSibling()) {
+				n+=_size(c);
+				}
+			return n;
+			}
+		
+		@Override
+		public String toString() {
+			return getRoot().toString();
+			}
+		
+		public static NewickTree parse(Reader r) throws IOException {
+			try {
+				return new NewickParser(r).input();
+				}
+			catch(ParseException err) {
+				throw new IOException(err);
+				}
+			}
+		public static NewickTree parse(InputStream r) throws IOException {
+			return parse(new InputStreamReader(r, "UTF-8"));
+			}
+		public static NewickTree parse(final Path p ) throws IOException {
+			try(Reader r= IOUtils.openFileForReader(p)) {
+				return parse(r);
+				}
+			}
+}

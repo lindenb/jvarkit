@@ -2,6 +2,7 @@ SHELL=/bin/bash
 TEST?=
 GATK4JAR=$(realpath ${HOME}/packages/gatk/gatk-4.6.2.0/gatk-package-4.6.2.0-local.jar)
 JAVA_PROXY?=
+JAVACC_JAR?=${HOME}/packages/javacc/bootstrap/javacc.jar
 
 ifeq ($(TEST),true)
 TESTNG=-Djvarkit.testng=true
@@ -49,6 +50,10 @@ test: tests
 tests:
 	$(MAKE) TEST=true
 	java $(JAVA_PROXY) -jar dist/jvarkit-test.jar testng src/test/resources/testng.xml
+
+newick:  src/main/java/com/github/lindenb/jvarkit/newick/NewickParser.jj $(JAVACC_JAR)
+	java -cp $(JAVACC_JAR)  javacc -OUTPUT_DIRECTORY=$(dir $<) $<
+
 
 # do not compile jvarkit
 quick-test:
