@@ -23,7 +23,7 @@ SOFTWARE.
 
 
 */
-package com.github.lindenb.jvarkit.tools.structvar.indexcov;
+package com.github.lindenb.jvarkit.tools.swingindexcov;
 
 import java.awt.AlphaComposite;
 import java.awt.BorderLayout;
@@ -81,6 +81,7 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
@@ -104,6 +105,7 @@ import javax.swing.filechooser.FileFilter;
 
 import org.apache.commons.jexl2.JexlContext;
 import org.apache.commons.jexl2.Script;
+import org.apache.commons.math3.stat.descriptive.moment.StandardDeviation;
 import org.apache.commons.math3.stat.descriptive.rank.Median;
 
 import com.beust.jcommander.Parameter;
@@ -115,16 +117,19 @@ import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.jcommander.Program;
 import com.github.lindenb.jvarkit.jexl.BaseJexlHandler;
 import com.github.lindenb.jvarkit.lang.CharSplitter;
+import com.github.lindenb.jvarkit.lang.SmartComparator;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.locatable.SimpleInterval;
 import com.github.lindenb.jvarkit.log.Logger;
 import com.github.lindenb.jvarkit.net.UrlSupplier;
 import com.github.lindenb.jvarkit.samtools.reference.SwingSequenceDictionaryTableModel;
 import com.github.lindenb.jvarkit.samtools.util.IntervalParser;
+import com.github.lindenb.jvarkit.samtools.util.LocatableUtils;
 import com.github.lindenb.jvarkit.swing.AbstractGenericTableModel;
 import com.github.lindenb.jvarkit.swing.PreferredDirectory;
 import com.github.lindenb.jvarkit.swing.ThrowablePane;
 import com.github.lindenb.jvarkit.tabix.TabixFileReader;
+import com.github.lindenb.jvarkit.tools.structvar.indexcov.IndexCovUtils;
 import com.github.lindenb.jvarkit.util.bio.fasta.ContigNameConverter;
 import com.github.lindenb.jvarkit.util.swing.ColorUtils;
 
@@ -203,19 +208,37 @@ public class SwingIndexCov extends Launcher {
 	@Parameter(names={"--n-random"},description="When looking at a specific sample, choose 'x' random sample to display alongside. <0 to disable.")
 	private int choose_n_random_samples_for_observed = 10;
 	
+	/** describe a row in indexcov */
 	private static class Row implements Locatable {
 		private final String[] tokens;
 		private final BitSet converted;
 		private final float[] values;
+		private Double median=null;
+		private Double stddev=null;
 		Row(final String[] tokens) {
 			this.tokens= tokens;
 			this.converted = new BitSet(tokens.length);
 			this.values = new float[tokens.length];
 			}
 		public DoubleStream stream() {
-			return IntStream.range(3, size()).mapToDouble(IDX->get(IDX));
+			return IntStream.range(3, size()).mapToDouble(IDX->raw(IDX));
 			}
-		public float get(int col) {
+		
+		public double getStdDev() {
+			if(this.stddev==null) {
+				this.stddev =  new StandardDeviation().evaluate(stream().toArray());
+				}
+			return this.stddev;
+			}
+		
+		public double getMedian() {
+			if(this.median==null) {
+				this.median = new Median().evaluate(stream().toArray());
+				}
+			return this.median;
+			}
+		
+		public float raw(int col) {
 			if(col<3) throw new IndexOutOfBoundsException("bad index ("+col+"<3)");
 			if(col>=size()) throw new IndexOutOfBoundsException("bad index ("+col+">="+size()+")");
 			if(!this.converted.get(col)) {
@@ -236,20 +259,20 @@ public class SwingIndexCov extends Launcher {
 			}
 		@Override
 		public int getStart() {
-			return Integer.parseInt(tokens[1]);
+			return 1 + Integer.parseInt(tokens[1]);
 			}
 		@Override
 		public int getEnd() {
 			return Integer.parseInt(tokens[2]);
 			}
 		
-		
+		/*
 		private void norm() {
 			final double[] v= new double[getNSamples()];
 			for(int i=3;i<size();i++) {
 				v[i-3]=get(i);
 				}
-			double med = new Median().evaluate(v);
+			final double med = getMedian();
 			if(med==0) {
 				Arrays.fill(v,0.0);
 				}
@@ -262,33 +285,32 @@ public class SwingIndexCov extends Launcher {
 			for(int i=0;i< v.length;++i) {
 				this.values[i+3]=(float)v[i];
 				}
-			}
+			}*/
 		
 		@Override
 		public String toString() {
-		        return getContig()+":"+getStart()+"-"+getEnd();
+		        return LocatableUtils.toNiceString(this);
 		        }
 		}
 	
+	/** Scan lines of a tabix file */
 	private static class TabixScanner extends AbstractIterator<Row> implements Closeable {
 		private final TabixFileReader tfr;
 		private final Iterator<String> iter;
-		private boolean h_norm;
 		private List<Row> buffer=new ArrayList<>();
-		TabixScanner(final String tabixUri,final Locatable interval,boolean h_norm) throws IOException {
+		TabixScanner(final String tabixUri,final Locatable interval) throws IOException {
 			 this.tfr = new TabixFileReader(tabixUri);
 			 this.iter = this.tfr.iterator(interval.getContig(), interval.getStart(),interval.getEnd());
-			 this.h_norm = h_norm;
 			}
-		
+		/* get row ahead of the current one */
 		private Row at(final int i) {
+			// fill the buffer
 			while(i >= buffer.size() && this.iter.hasNext()) {
 					final String line = iter.next();
 					if(line==null) break;
 					if(line.startsWith("#")) continue;
 					final String[] tokens = CharSplitter.TAB.split(line);
 					final Row row = new Row(tokens);
-					if(this.h_norm) row.norm();
 					this.buffer.add(row);
 				}
 			return i>=buffer.size()?null:buffer.get(i);
@@ -301,7 +323,6 @@ public class SwingIndexCov extends Launcher {
 			this.buffer.remove(0);
 			return r;
 			}
-		
 		
 		@Override
 		public void close()  {
@@ -543,6 +564,10 @@ public class SwingIndexCov extends Launcher {
 		private Sample observed_sample = null;
 		private final JMenu jmenu_observed_sample;
 		private final int choose_n_random_samples_for_observed;
+		private final JCheckBoxMenuItem cboxSmooth;
+		private final JCheckBoxMenuItem cboxHideLengthIsNot16384;
+		private final JCheckBoxMenuItem cboxHorizontalMedianNorm;
+		private final JCheckBoxMenuItem cboxHideHighStdDev;
 		private static class Sample {
 			private final String _srcName;
 			final String displayName;
@@ -695,6 +720,9 @@ public class SwingIndexCov extends Launcher {
 			Sample the_observed_sample;
 			boolean smooth = false;
 			final int smooth_size=4;
+			boolean ignore_length_is_not_16384=false;
+			boolean skip_high_stddev =false;
+			boolean apply_horizonal_median_norm =false;
 
 			
 			private void updateDrawingArea(final BufferedImage img) {
@@ -764,11 +792,24 @@ public class SwingIndexCov extends Launcher {
 						}
 					}
 			
-			private void drawText(Graphics2D g,double x,double y,String title,double fontHeight,int side) {
-				double textWidth = title.length()*fontHeight;
+			private void drawText(final Graphics2D g,double x,double y,String title,double fontHeight,int side) {
+				final double textWidth = title.length()*fontHeight;
 				double dx =0;
 				if(side==0) dx = -textWidth/2.0;
 				this._hershey.paint(g, title, x +dx ,y,textWidth,fontHeight);
+				}
+			
+			private float getValue(final Row row,int sample_index) {
+				final float v = row.raw(sample_index);
+				if(this.apply_horizonal_median_norm) {
+					final double median = row.getMedian();
+					if(median==0) return 0.0f;
+					return (float) (v/median);
+					} 
+				else
+					{
+					return v;
+					}
 				}
 			
 			@Override
@@ -825,16 +866,28 @@ public class SwingIndexCov extends Launcher {
 						g.draw(new Line2D.Double(0,y,this.width, y));
 						}
 					}
+				final double MAX_STD_DEV= 0.2;
 				final Median median = new Median();
 				final List<Row> prev_rows= new ArrayList<>();
-				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval,this.smooth)) {
+				try(TabixScanner iter=new TabixScanner(this.tabixUri,this.interval)) {
 					while(!abort_flag && iter.hasNext()) {
 						final Row row = iter.next();
+						
+						if(this.ignore_length_is_not_16384 && row.getLengthOnReference() != 1_6384) {
+							prev_rows.clear();
+							continue;
+							}
+						
+						if(this.skip_high_stddev && row.getNSamples()>1 && row.getStdDev()>MAX_STD_DEV) {
+							prev_rows.clear();
+							continue;
+							}
+						
                         while(this.smooth && prev_rows.size()> this.smooth_size) {
                                 prev_rows.remove(0);
                                }
                     
-						if(this.smooth && row.getNSamples()>100) {
+						/*if(this.smooth && row.getNSamples()>100) {
 							final long n1= row.stream().filter(V-> V>1.5).count() ;
 							final long n2= row.stream().filter(V-> V<0.5).count() ;
 							if(n1 > (row.getNSamples()/10.0) ||
@@ -845,7 +898,7 @@ public class SwingIndexCov extends Launcher {
 									prev_rows.clear();
 									continue;
 									}
-							}
+							}*/
 						
 						//previous rows on same contig ?
 						if(this.smooth && !prev_rows.isEmpty() && !prev_rows.get(0).contigsMatch(row)) {
@@ -870,27 +923,26 @@ public class SwingIndexCov extends Launcher {
 							final int sample_column = sn.getTsvColumn();
 							final float value;
 							if(this.smooth) {
-
 								final List<Float> mean= new ArrayList<>(this.smooth_size*2+1);
 								for(int x=0;x< prev_rows.size();++x) {
-									mean.add(prev_rows.get(x).get(sample_column));
+									mean.add(getValue(prev_rows.get(x),sample_column));
 									}
-								mean.add( row.get(sample_column));
+								mean.add( getValue(row,sample_column));
 								for(int look_ahead =0; look_ahead< this.smooth_size;++look_ahead) {
 									final Row next_row = iter.at(look_ahead);
 									if(next_row==null) break;
 									if(!next_row.contigsMatch(row)) break;
-									mean.add(next_row.get(sample_column));
+									mean.add(getValue(next_row,sample_column));
 
 									}
 								value = (float)median.evaluate(mean.stream().mapToDouble(V->V.doubleValue()).toArray());
 								}
 							else
 								{
-								value = row.get(sample_column);
+								value = getValue(row, sample_column);
 								}
 							all_tsv_values[i] = value;
-							all_tsv_indexes[i] = sn.getTsvColumn();
+							all_tsv_indexes[i] = sample_column;
 							if(all_tsv_indexes[i]<3) throw new IllegalArgumentException("bad index "+all_tsv_indexes[i]);
 							
 							
@@ -910,7 +962,10 @@ public class SwingIndexCov extends Launcher {
 							final double frac = (value - min_cov)/(max_cov-min_cov);
 							final double y;
 
-							
+							final float ALPHA = 0.8f;
+							final Composite oldcomposite = g.getComposite();
+							g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,ALPHA));
+
 							if(this.per_sample) {
 								final double bottom_y = top_margin + (sample_height*(i+1));
 								final double mid_y = bottom_y - (1.0/(max_cov-min_cov))*sample_height;
@@ -955,28 +1010,39 @@ public class SwingIndexCov extends Launcher {
 								}
 							else
 								{
+								boolean use_elipse=false;
 								g.setColor(sample_color);
 								y = this.height - ((value - min_cov)/(max_cov-min_cov)) * sample_height;
-								if(prev_y!=null) {
-									g.draw(new Line2D.Double(prev_x, prev_y[i], prev_x, y));
+								if((x1-x0 > 2) || !use_elipse) {
+									if(prev_y!=null) {
+										g.draw(new Line2D.Double(prev_x, prev_y[i], prev_x, y));
+										}
+									g.draw(new Line2D.Double(x0, y, x1, y));
 									}
-								g.draw(new Line2D.Double(x0, y, x1, y));
+								else
+									{
+									//final double radius=(x1-x0);
+									final double radius=2;
+									g.fill(new Ellipse2D.Double(x0-radius, y-radius, radius*2, radius*2));
+									}
 								array_y[i] = y;
 								if(this.showNames && (value < 0.6 || value > 1.4)) {
 									BestPoint best = sample2best.get(sn.getSrcName());
-									if(best!=null && Math.abs(best.v) >  Math.abs(value)) continue;
-									if(best==null) {
-										best = new BestPoint();
-										best.sample = sn;
-										sample2best.put(sn.getSrcName(),best);
+									if(best==null || Math.abs(best.v) <  Math.abs(value)) {
+										if(best==null) {
+											best = new BestPoint();
+											best.sample = sn;
+											sample2best.put(sn.getSrcName(),best);
+											}
+										best.x = (x0+x1)/2.0;
+										best.y = y;
+										best.v = value;
 										}
-									best.x = (x0+x1)/2.0;
-									best.y = y;
-									best.v = value;
 									}
 								}
+							g.setComposite(oldcomposite);
 							}
-
+						
 						if(!abort_flag) {
 							/* interesting points at top */
 							final Optional<Color> interesting = this.helper.getColor(all_tsv_indexes, all_tsv_values);
@@ -1189,6 +1255,47 @@ public class SwingIndexCov extends Launcher {
 				{
 				this.jmenu_observed_sample = null;
 				}
+			
+			/* filter menu */
+			{
+			menu=new JMenu("Filters");
+			menuBar.add(menu);
+			menu.add(this.cboxSmooth=new JCheckBoxMenuItem(new AbstractAction("Smooth") {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					offscreen=null;
+					drawingArea.repaint();
+					}
+				}));
+			menu.add(this.cboxHideLengthIsNot16384=new JCheckBoxMenuItem(new AbstractAction("Hide Length is not HideLengthIsNot16384") {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					offscreen=null;
+					drawingArea.repaint();
+					}
+				}));
+			AbstractAction.class.cast(this.cboxHideLengthIsNot16384.getAction()).putValue( Action.SHORT_DESCRIPTION, "Ignore rows having a length on reference !=16384 which is the std length for indexcov" );
+			
+			menu.add(this.cboxHorizontalMedianNorm=new JCheckBoxMenuItem(new AbstractAction("Normalize on median value") {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					offscreen=null;
+					drawingArea.repaint();
+					}
+				}));
+			AbstractAction.class.cast(this.cboxHorizontalMedianNorm.getAction()).putValue( Action.SHORT_DESCRIPTION, "Ignore rows having a length on reference !=16384 which is the std length for indexcov" );
+			
+			menu.add(this.cboxHideHighStdDev=new JCheckBoxMenuItem(new AbstractAction("Hide High stddev") {
+				@Override
+				public void actionPerformed(ActionEvent e) {
+					offscreen=null;
+					drawingArea.repaint();
+					}
+				}));
+			AbstractAction.class.cast(this.cboxHideHighStdDev.getAction()).putValue( Action.SHORT_DESCRIPTION, "Ignore rows with High Stddev" );			
+			}
+			
+			
 			this.srcDict = srcDict;
 			
 			try(TabixFileReader tbr = new TabixFileReader(tabixFileUri)) {
@@ -1214,6 +1321,8 @@ public class SwingIndexCov extends Launcher {
 					sn.color = helper.getColorForSample(sn.getSrcName());
 					vSamples.add(sn);
 					}
+				final SmartComparator smart=new SmartComparator();
+				Collections.sort(vSamples, (A,B)->smart.compare(A.getDisplayName(), B.getDisplayName()));
 				this.jlistSamples = new JList<Sample>(vSamples);
 				this.jlistSamples.getSelectionModel().setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
 				
@@ -1751,7 +1860,10 @@ public class SwingIndexCov extends Launcher {
 			plotter.showNames = this.jcboxShowName.isSelected();
 			plotter.roiTreeMap = this.roiTreeMap;
 			plotter.the_observed_sample = this.observed_sample;
-			plotter.smooth = true; ////TODO
+			plotter.smooth = this.cboxSmooth.isSelected();
+			plotter.ignore_length_is_not_16384 =  this.cboxHideLengthIsNot16384.isSelected();
+			plotter.apply_horizonal_median_norm = this.cboxHorizontalMedianNorm.isSelected();
+			plotter.skip_high_stddev =  this.cboxHideHighStdDev.isSelected();
 			final List<Sample> L2 = jlistSamples.getSelectedValuesList();
 			plotter.samples = new ArrayList<>();
 			if(L2==null || L2.isEmpty()) {
@@ -1802,7 +1914,7 @@ public class SwingIndexCov extends Launcher {
 		}
 	
 	
-	
+	/** build a default SAMSequenceDictionary if it was not specified with option -R */
 	private static SAMSequenceDictionary buildDefaultDict(final Component owner,final String uri) {
 		LOG.warn("building default dict for "+uri);
 		final Map<String, Integer> contig2len = new LinkedHashMap<>();
@@ -1816,10 +1928,12 @@ public class SwingIndexCov extends Launcher {
 				final int len = Math.max(contig2len.getOrDefault(ctg, 0),Integer.parseInt(tokens[2]));
 				contig2len.put(ctg, len);
 				}
+			final SmartComparator cmp=new SmartComparator();
 			return new SAMSequenceDictionary(
 					contig2len.entrySet().
 						stream().
 						map(KV->new SAMSequenceRecord(KV.getKey(), KV.getValue())).
+						sorted((A,B)->cmp.compare(A.getContig(), B.getContig())).
 						collect(Collectors.toList())
 					);
 			}

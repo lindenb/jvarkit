@@ -2,6 +2,8 @@ package com.github.lindenb.jvarkit.tools.splitread;
 
 import java.io.File;
 import java.io.PrintStream;
+import java.io.PrintWriter;
+import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
 
@@ -9,22 +11,28 @@ import com.beust.jcommander.Parameter;
 import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.jcommander.Program;
 import com.github.lindenb.jvarkit.log.Logger;
+import com.github.lindenb.jvarkit.samtools.BAMUtils;
 
 import htsjdk.samtools.Cigar;
 import htsjdk.samtools.CigarElement;
 import htsjdk.samtools.SamReader;
+import htsjdk.samtools.SamReaderFactory;
+import htsjdk.samtools.ValidationStringency;
+import htsjdk.samtools.util.CloseableIterator;
 import htsjdk.samtools.util.CloserUtil;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMUtils;
+import htsjdk.samtools.SamInputResource;
 
 @Program(name="splitread",
 	description="TODO",keywords={"sam","bam"},generate_doc=false)
 public class SplitRead extends Launcher{
 	private static final Logger LOG=Logger.of(SplitRead.class);
     @Parameter(names={"-o","--output"},description=OPT_OUPUT_FILE_OR_STDOUT)
-    private File outputFile = null;
+    private Path outputFile = null;
+    @Parameter(names={"-R","--reference"},description=INDEXED_FASTA_REFERENCE_DESCRIPTION)
+    private Path faidx = null;
 
-    private PrintStream out=null;
 	private float maxFractionCommon=0.1f;
 	
 	private class Fragment
@@ -42,14 +50,14 @@ public class SplitRead extends Launcher{
 			return pos-other.pos;
 			}
 		
-		void print()
+		void print(PrintWriter w)
 			{
-			SplitRead.this.out.print(chrom+"\t"+pos+"\t"+strand+"\t"+cigar);
+			w.print(chrom+"\t"+pos+"\t"+strand+"\t"+cigar);
 			}
 		}
 	
 	
-	private void scanRecord(final SAMRecord record) throws Exception
+	private void scanRecord(final PrintWriter w, SAMRecord record) throws Exception
 		{
 		if(record.getReadUnmappedFlag()) return;
 		final List<SAMRecord> xpAlnList = SAMUtils.getOtherCanonicalAlignments(record);
@@ -80,7 +88,7 @@ public class SplitRead extends Launcher{
 				default: throw new RuntimeException("cigar operator not handled:"+ce.getOperator());
 				}
 			}
-		// lopp over alternate reads
+		// loop over alternate reads
 		for(final SAMRecord xpAln:xpAlnList)
 			{
 			readPos=0;
@@ -131,64 +139,54 @@ public class SplitRead extends Launcher{
 			f2.strand=xpAln.getReadNegativeStrandFlag()?'-':'+';
 			f2.cigar=xpAln.getCigarString();
 
-			this.out.print(
+			w.print(
 				record.getReadName()+"\t"+
 				(record.getFirstOfPairFlag()?'F':'R')+"\t"
 				);
 			if(f1.compareTo(f2)<0)
 				{
-				f1.print();
-				this.out.print("\t");
-				f2.print();
+				f1.print(w);
+				w.print("\t");
+				f2.print(w);
 				}
 			else
 				{
-				f2.print();
-				this.out.print("\t");
-				f1.print();
+				f2.print(w);
+				w.print("\t");
+				f1.print(w);
 				}	
-			this.out.println("\t"+fraction);
+			w.println("\t"+fraction);
 			}
 		}
 	
 
-	private void scan(final SamReader reader) throws Exception
-		{
-		long nrecords=0L;
-		for(Iterator<SAMRecord> iter=reader.iterator();
-				iter.hasNext(); )
-			{
-			SAMRecord record=iter.next();
-			++nrecords;
-			if(nrecords%1E6==0)
-				{
-				LOG.info("nRecord:"+nrecords);
-				System.out.flush();
-				}
-			scanRecord(record);
-			}
-		}
 	
 	@Override
 	public int doWork(final List<String> args) {		
 		
 		try
 			{
-			this.out = openFileOrStdoutAsPrintStream(this.outputFile);
-			scan(super.openSamReader(oneFileOrNull(args)));
-			this.out.flush();
-			this.out.close();
-			this.out=null;
+			final SamReaderFactory srf = super.createSamReaderFactory();
+			srf.validationStringency(ValidationStringency.LENIENT);
+			srf.referenceSequence(faidx);
+			final String input = oneFileOrNull(args);
+			final SamInputResource in  = BAMUtils.newSamInputResource(input==null?"-":input);
+			try(SamReader sr = srf.open(in)) {
+				try(PrintWriter w = openPathOrStdoutAsPrintWriter(this.outputFile) ) {
+					try(CloseableIterator<SAMRecord> iter= sr.iterator()) {
+						while(iter.hasNext()) {
+							scanRecord(w,iter.next());
+							}
+						}
+					w.flush();
+					}
+				}
 			return 0;
 			}
-		catch(final Exception err)
+		catch(final Throwable err)
 			{
 			LOG.error(err);
 			return -1;
-			}
-		finally
-			{
-			CloserUtil.close(out);
 			}
 		}
 		

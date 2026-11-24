@@ -25,6 +25,7 @@ SOFTWARE.
 package com.github.lindenb.jvarkit.samtools;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,12 +38,15 @@ import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMTag;
 import htsjdk.samtools.SAMUtils;
+import htsjdk.samtools.SamInputResource;
+import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.util.Locatable;
 import htsjdk.samtools.util.StringUtil;
 
 /** utilities for samtools */
 public class BAMUtils {
-	
+	/** Explicit index file name delimiter see htslib manual */
+	public static final String  HTS_IDX_DELIM="##idx##";
 	/** return mate interval using BAMUtils.getMateEnd*/
 
 public static Locatable getMateInterval(final SAMRecord rec) {
@@ -108,6 +112,33 @@ public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
     rec.setAttribute(SAMTag.MC, null);
     rec.setAttribute(SAMTag.MQ, null);
     return rec;
+	}
+
+/**
+ * Open SamInputResource from string, handle htslib's ##idx##
+ * special string "-" open standard input
+ */
+public static SamInputResource newSamInputResource(final String uri) {
+	if(StringUtils.isBlank(uri)) throw new IllegalArgumentException("newSamInputResource: empty string");
+	if(uri.equals("-")) return SamInputResource.of(System.in);
+	final int idx = uri.indexOf(HTS_IDX_DELIM);
+	if(idx==-1) {
+		return SamInputResource.of(uri);
+		}
+	else
+		{
+		final String l= uri.substring(0,idx);
+		final String r = uri.substring(idx+HTS_IDX_DELIM.length());
+		final SamInputResource si = SamInputResource.of(l);
+		if(IOUtil.isUrl(r)) {
+			si.index(IOUtils.toURL(r));
+			}
+		else
+			{
+			si.index(Paths.get(r));
+			}
+		return si;
+		}
 	}
 
 
