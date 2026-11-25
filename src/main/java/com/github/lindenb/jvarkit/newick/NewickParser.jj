@@ -38,13 +38,18 @@ import java.util.Optional;
 
 @SuppressWarnings("unused")
 class NewickParser {
- private static long ID_GENERATOR=0L;
+ private static int ID_GENERATOR=0;
  private static final class NodeImpl implements  NewickTree.Node {
- 		private final long id = ++ID_GENERATOR;
+ 		private final int id = ++ID_GENERATOR;
         String label=null;
         OptionalDouble length = OptionalDouble.empty();
+        NodeImpl parent = null;
         NodeImpl child = null;
         NodeImpl next = null;
+        
+        public int getId() {
+        	return id;
+        	}
         
         @Override
         public int hashCode() {
@@ -73,6 +78,10 @@ class NewickParser {
         @Override
         public NewickTree.Node getNextSibling() {
         	return next;
+        	}
+        @Override
+        public NewickTree.Node getParentNode() {
+        	return parent;
         	}
         
         private StringBuilder toString(StringBuilder sb) {
@@ -132,12 +141,12 @@ TOKEN :
 
 NewickTree input() :
 {
-    NodeImpl root=new NodeImpl();
+    final NodeImpl root=new NodeImpl();
     String name;
-    OptionalDouble distance = OptionalDouble.empty();
+    OptionalDouble distance;
 }
 {
-    root.child = descendant_list()
+    root.child = descendant_list(root)
     [ name = label() { root.label = name; } ]
     [  <COLON> distance = floating() { root.length = distance; } ]
     <SEMICOLON>
@@ -145,21 +154,21 @@ NewickTree input() :
     { return new NewickTree(root); }
 }
 
-private NodeImpl descendant_list() : { NodeImpl first=null; NodeImpl last=null; NodeImpl curr=null; }
+private NodeImpl descendant_list(NodeImpl root) : { NodeImpl first=null; NodeImpl last=null; NodeImpl curr=null; }
 {
     <OPAR>
-    first = subtree()  { last = first; }
+    first = subtree(root)  { last = first; }
     	(
-    	<COMMA>  curr = subtree()   { last.next = curr; last = curr; }
+    	<COMMA>  curr = subtree(root)   { last.next = curr; last = curr; }
     	)*
     <CPAR>
     { return first; }
 }
 
-private NodeImpl subtree() : { final NodeImpl root= new NodeImpl() ; NodeImpl children; String name;  OptionalDouble num = OptionalDouble.empty();}
+private NodeImpl subtree(NodeImpl parent) : { final NodeImpl root= new NodeImpl() ; root.parent = parent; NodeImpl children; String name;  OptionalDouble num = OptionalDouble.empty();}
 {
     (
-        children = descendant_list()
+        children = descendant_list(root)
         {
             root.child = children;
         }

@@ -6,13 +6,18 @@ import java.util.Optional;
 
 @SuppressWarnings("unused")
 class NewickParser implements NewickParserConstants {
- private static long ID_GENERATOR=0L;
+ private static int ID_GENERATOR=0;
  private static final class NodeImpl implements  NewickTree.Node {
-                private final long id = ++ID_GENERATOR;
+                private final int id = ++ID_GENERATOR;
         String label=null;
         OptionalDouble length = OptionalDouble.empty();
+        NodeImpl parent = null;
         NodeImpl child = null;
         NodeImpl next = null;
+
+        public int getId() {
+                return id;
+                }
 
         @Override
         public int hashCode() {
@@ -42,6 +47,10 @@ class NewickParser implements NewickParserConstants {
         public NewickTree.Node getNextSibling() {
                 return next;
                 }
+        @Override
+        public NewickTree.Node getParentNode() {
+                return parent;
+                }
 
         private StringBuilder toString(StringBuilder sb) {
                 if(hasChildNodes()) {
@@ -64,10 +73,10 @@ class NewickParser implements NewickParserConstants {
     }
 
   final public NewickTree input() throws ParseException {
-    NodeImpl root=new NodeImpl();
+    final NodeImpl root=new NodeImpl();
     String name;
-    OptionalDouble distance = OptionalDouble.empty();
-    root.child = descendant_list();
+    OptionalDouble distance;
+    root.child = descendant_list(root);
     switch ((jj_ntk==-1)?jj_ntk():jj_ntk) {
     case QUOTED:
     case SQUOTED:
@@ -95,11 +104,11 @@ class NewickParser implements NewickParserConstants {
     throw new Error("Missing return statement in function");
   }
 
-  final private NodeImpl descendant_list() throws ParseException {
-                                       NodeImpl first=null; NodeImpl last=null; NodeImpl curr=null;
+  final private NodeImpl descendant_list(NodeImpl root) throws ParseException {
+                                                    NodeImpl first=null; NodeImpl last=null; NodeImpl curr=null;
     jj_consume_token(OPAR);
-    first = subtree();
-                         last = first;
+    first = subtree(root);
+                             last = first;
     label_1:
     while (true) {
       switch ((jj_ntk==-1)?jj_ntk():jj_ntk) {
@@ -111,19 +120,19 @@ class NewickParser implements NewickParserConstants {
         break label_1;
       }
       jj_consume_token(COMMA);
-      curr = subtree();
-                                      last.next = curr; last = curr;
+      curr = subtree(root);
+                                          last.next = curr; last = curr;
     }
     jj_consume_token(CPAR);
       {if (true) return first;}
     throw new Error("Missing return statement in function");
   }
 
-  final private NodeImpl subtree() throws ParseException {
-                               final NodeImpl root= new NodeImpl() ; NodeImpl children; String name;  OptionalDouble num = OptionalDouble.empty();
+  final private NodeImpl subtree(NodeImpl parent) throws ParseException {
+                                              final NodeImpl root= new NodeImpl() ; root.parent = parent; NodeImpl children; String name;  OptionalDouble num = OptionalDouble.empty();
     switch ((jj_ntk==-1)?jj_ntk():jj_ntk) {
     case OPAR:
-      children = descendant_list();
+      children = descendant_list(root);
             root.child = children;
       switch ((jj_ntk==-1)?jj_ntk():jj_ntk) {
       case QUOTED:

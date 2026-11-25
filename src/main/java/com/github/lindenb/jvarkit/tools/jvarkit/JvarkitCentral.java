@@ -224,8 +224,10 @@ import com.github.lindenb.jvarkit.tools.misc.VariantsInWindow;
 import com.github.lindenb.jvarkit.tools.misc.VcfDistanceBetweenVariants;
 import com.github.lindenb.jvarkit.tools.misc.XsltStream;
 import com.github.lindenb.jvarkit.tools.mosdepth.PlotMosdepth;
+import com.github.lindenb.jvarkit.tools.msa2msa.MsaToMsa;
 import com.github.lindenb.jvarkit.tools.msa2vcf.MsaToVcf;
 import com.github.lindenb.jvarkit.tools.multiqc.MultiqcPostProcessor;
+import com.github.lindenb.jvarkit.tools.newick2graph.NewickToGraph;
 import com.github.lindenb.jvarkit.tools.nextflow.nfhashtools.NFHashTools;
 import com.github.lindenb.jvarkit.tools.ngsfiles.NgsFilesSummary;
 import com.github.lindenb.jvarkit.tools.nobai.BamWithoutBai;
@@ -847,6 +849,7 @@ public class JvarkitCentral {
 		command(MiniCaller.class);
 		command(MiniGenotyper.class);
 		command(MsaToVcf.class);
+		command(MsaToMsa.class);
 		command(Manhattan.class);
 		command(MultiqcPostProcessor.class);
 		command(MakeMiniBam.class);
@@ -856,6 +859,7 @@ public class JvarkitCentral {
 		command(NcbiTaxonomyToXml.class);
 		command(NgsFilesSummary.class);
 		command(NFHashTools.class);
+		command(NewickToGraph.class);
 		command(OptimizeFisher.class);
 		command(OboUtils.class);
 		command(PlinkFixVcf.class);

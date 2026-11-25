@@ -181,9 +181,11 @@ nav:
         - "minicaller" : MiniCaller.md
         - "minigenotyper" : MiniGenotyper.md
         - "mkminibam" : MakeMiniBam.md
+        - "msa2msa" : MsaToMsa.md
         - "msa2vcf" : MsaToVcf.md
         - "multiqcpostproc" : MultiqcPostProcessor.md
         - "ncbitaxonomy2xml" : NcbiTaxonomyToXml.md
+        - "newick2graph" : NewickToGraph.md
         - "nfhashtools" : NFHashTools.md
         - "ngsfilessummary" : NgsFilesSummary.md
         - "oboutils" : OboUtils.md

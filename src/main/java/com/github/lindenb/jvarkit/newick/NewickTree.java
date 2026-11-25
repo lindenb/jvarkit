@@ -34,22 +34,31 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import com.github.lindenb.jvarkit.io.IOUtils;
 
 /** Newick Tree */
 public class NewickTree {
 		public  interface Node {
+			public int getId();
 			public Optional<String> getLabel();
 			public default boolean hasLabel() { return getLabel().isPresent();}
 			public OptionalDouble getDistance();
 			public default boolean hasDistance() { return getDistance().isPresent();}
 			public Node getFirstChild();
 			public Node getNextSibling();
+			public Node getParentNode();
 			public default boolean hasChildNodes() { return getFirstChild()!=null;}
+			
+			public default void visit(Consumer<Node> consumer) {
+				_visit(consumer,this);
+				}
+			
+			
 			};
 		private final Node root;
-		/* package */ NewickTree(Node root) {
+		/* package */ NewickTree(final Node root) {
 			this.root= Objects.requireNonNull(root);
 			}
 		
@@ -59,25 +68,21 @@ public class NewickTree {
 		
 		public Set<Node> getAllNodes() {
 			final Set<Node> set=new HashSet<>();
-			_getAllNodes(set,getRoot());
+			getRoot().visit(N->set.add(N));
 			return set;
-			}
-		private void _getAllNodes(Set<Node> set,Node node) {
-			set.add(node);
-			for(Node c=node.getFirstChild();c!=null;c=c.getNextSibling()) {
-				_getAllNodes(set,c);
-				}
 			}
 
 		public int size() {
-			return _size(getRoot());
+			final int[] c=new int[] {0};
+			getRoot().visit(N->c[0]++);
+			return c[0];
 			}
-		private int _size(Node node) {
-			int n=1;
+		
+		private static void _visit(final Consumer<Node> consumer,final Node node) {
+			consumer.accept(node);
 			for(Node c=node.getFirstChild();c!=null;c=c.getNextSibling()) {
-				n+=_size(c);
+				_visit(consumer,c);
 				}
-			return n;
 			}
 		
 		@Override
