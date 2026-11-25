@@ -53,7 +53,7 @@ class NewickParser implements NewickParserConstants {
                 }
 
         private StringBuilder toString(StringBuilder sb) {
-                if(hasChildNodes()) {
+                if(hasChildNode()) {
                         sb.append("(");
                         for(NodeImpl c=child;c!=null;c=c.next) {
                                 if(c!=child) sb.append(",");

@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -707,7 +708,7 @@ protected java.io.PrintWriter openPathOrStdoutAsPrintWriter(final Path out) thro
 	{
 	if(out==null || out.toString().equals("-"))
 		{
-		return new java.io.PrintWriter( stdout() );
+		return new java.io.PrintWriter( stdout() ,false,Charset.forName("UTF-8"));
 		}
 	else
 		{

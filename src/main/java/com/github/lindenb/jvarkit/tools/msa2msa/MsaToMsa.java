@@ -87,8 +87,16 @@ public class MsaToMsa extends Launcher {
 	@Parameter(names={"--write-positions"},description="write retained 1-based indexes in that file")
 	private Path posFile = null;
 	@Parameter(names={"-R","--ref","--reference"},description="name of the sequence that should be considered the reference sequence. Otherwise, use the first sequence")
-	private String main_reference_name = null;
+	private String find_reference_name = null;
+	@Parameter(names={"--skip-no-variant"},description="skip sequences without mutation (aside the main ref sequence)")
+	private boolean skip_sequence_without_variant_flag=false;
 
+	private static boolean is_different(char c1, char c2) {
+		if(c1=='-') return false;
+		if(c2=='-') return false;
+		return Character.toUpperCase(c1)!=Character.toUpperCase(c2);
+		}
+	
 	@Override
 	public int doWork(final List<String> args) {
 		if(min_diff<0) {
@@ -99,22 +107,23 @@ public class MsaToMsa extends Launcher {
 			final String input = oneAndOnlyOneFile(args);
 			final Path fasta = Paths.get(input);
 			IOUtil.assertFileIsReadable(fasta);
-			if(outputFile!=null && Files.isSameFile(fasta, outputFile)) {
+			if(outputFile!=null && Files.exists(outputFile) && Files.isSameFile(fasta, outputFile)) {
 				LOG.error("input==output");
 				return -1;
 				}
 			final FastaSequenceReader fsq=new FastaSequenceReader();
 			char[] main_seq =null;
 			int[] count_diff=null;
-			
+			String main_sequence_name= null;
 			
 			/* search main sequence or first */
 			try(CloseableIterator<FastaSequence> iter = fsq.iterator(fasta) ) {
 				while(iter.hasNext()) {
 					final FastaSequence seq=iter.next();
-					if(this.main_reference_name==null || seq.getName().equals(this.main_reference_name)) {
+					if(this.find_reference_name==null || seq.getName().equals(this.find_reference_name)) {
 						main_seq=new char[seq.length()];
 						count_diff=new int[main_seq.length];
+						main_sequence_name = seq.getName();
 						for(int i=0;i< seq.length();i++) {
 							main_seq[i]= seq.charAt(i);
 							}
@@ -132,21 +141,13 @@ public class MsaToMsa extends Launcher {
 			try(CloseableIterator<FastaSequence> iter = fsq.iterator(fasta) ) {
 				while(iter.hasNext()) {
 					final FastaSequence seq=iter.next();
-					if(this.main_reference_name!=null && seq.getName().equals(this.main_reference_name)) continue;
+					if(seq.getName().equals(main_sequence_name)) continue;
 					if(seq.length()!=main_seq.length) {
 						LOG.error("expected sequence length for seq "+seq.getName()+"="+main_seq.length+" but got "+seq.length());
 						return -1;
 						}
 					for(int i=0;i< seq.length();i++) {
-						char c1 = main_seq[i];
-						char c2 = seq.charAt(i);
-						if(c1=='-') {
-							continue;
-							}
-						else if(c2=='-') {
-							continue;
-							}
-						else if(Character.toUpperCase(c1)!=Character.toUpperCase(c2)) {
+						if( is_different( main_seq[i], seq.charAt(i)) ) {
 							count_diff[i]++;
 							}
 						}
@@ -169,6 +170,17 @@ public class MsaToMsa extends Launcher {
 				try(PrintWriter pw = super.openPathOrStdoutAsPrintWriter(this.outputFile)) {
 					while(iter.hasNext()) {
 						final FastaSequence seq = iter.next();
+						
+						if(skip_sequence_without_variant_flag && !seq.getName().equals(main_sequence_name)) {
+							boolean got_diff=false;
+							for(int i=0;i< seq.length();i++) {
+								if( is_different( main_seq[i], seq.charAt(i)) ) {
+									got_diff=true;
+									break;
+									}
+								}
+							if(!got_diff) continue;
+							}
 						int n=0;
 						pw.print(">");
 						pw.print(seq.getName());

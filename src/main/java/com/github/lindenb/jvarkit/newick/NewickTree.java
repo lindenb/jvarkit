@@ -29,7 +29,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -39,7 +41,7 @@ import java.util.function.Consumer;
 import com.github.lindenb.jvarkit.io.IOUtils;
 
 /** Newick Tree */
-public class NewickTree {
+public class NewickTree implements Iterable<NewickTree.Node> {
 		public  interface Node {
 			public int getId();
 			public Optional<String> getLabel();
@@ -49,13 +51,20 @@ public class NewickTree {
 			public Node getFirstChild();
 			public Node getNextSibling();
 			public Node getParentNode();
-			public default boolean hasChildNodes() { return getFirstChild()!=null;}
+			public default boolean hasChildNode() { return getFirstChild()!=null;}
+			/** get direct children, NOT all descendants */
+			public default Set<Node> getChildren() { 
+				if(!hasChildNode()) return Collections.emptySet();
+				final Set<Node> set = new HashSet<>();
+				for(Node c=getFirstChild();c!=null;c=c.getNextSibling()) {
+					set.add(c);
+					}
+				return set;
+				}
 			
 			public default void visit(Consumer<Node> consumer) {
 				_visit(consumer,this);
 				}
-			
-			
 			};
 		private final Node root;
 		/* package */ NewickTree(final Node root) {
@@ -83,6 +92,11 @@ public class NewickTree {
 			for(Node c=node.getFirstChild();c!=null;c=c.getNextSibling()) {
 				_visit(consumer,c);
 				}
+			}
+		
+		@Override
+		public Iterator<Node> iterator() {
+			return getAllNodes().iterator();
 			}
 		
 		@Override

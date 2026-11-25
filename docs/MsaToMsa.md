@@ -28,6 +28,9 @@ Usage: msa2msa [options] Files
     -R, --ref, --reference
       name of the sequence that should be considered the reference sequence. 
       Otherwise, use the first sequence
+    --skip-no-variant
+      skip sequences without mutation (aside the main ref sequence)
+      Default: false
     --version
       print version and exit
     --write-positions

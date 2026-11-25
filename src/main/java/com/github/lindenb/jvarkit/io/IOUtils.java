@@ -509,11 +509,11 @@ public class IOUtils {
 		{
 	    if (isCompressed(file))
 	    	{
-	        return new PrintWriter( openPathForWriting(file));
+	        return new PrintWriter( openPathForWriting(file),false,Charset.forName("UTF-8"));
 	    	}
 	    else
 	    	{
-	        return new PrintWriter(Files.newBufferedWriter(file));
+	        return new PrintWriter(Files.newBufferedWriter(file,Charset.forName("UTF-8")));
 	    	}         
 		}
     
