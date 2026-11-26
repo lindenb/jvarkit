@@ -54,6 +54,7 @@ import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.JvarkitException;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.log.Logger;
+import com.github.lindenb.jvarkit.samtools.BAMUtils;
 import com.github.lindenb.jvarkit.util.bio.samfilter.SamRecordFilterFactory;
 import com.github.lindenb.jvarkit.util.vcf.VCFUtils;
 import com.github.lindenb.jvarkit.variant.variantcontext.writer.WritingVariantsDelegate;
@@ -61,6 +62,7 @@ import com.github.lindenb.jvarkit.variant.variantcontext.writer.WritingVariantsD
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMFileWriter;
 import htsjdk.samtools.SAMFileWriterFactory;
+import htsjdk.samtools.SAMProgramRecord;
 import htsjdk.samtools.filter.SamRecordFilter;
 import htsjdk.samtools.util.AbstractProgressLogger;
 import htsjdk.samtools.util.FileExtensions;
@@ -274,6 +276,9 @@ public class WritingBamArgs
 				{
 				throw new IllegalStateException("Bad output format "+this.samoutputformat+" expected one of "+Arrays.toString(WritingSamReaderType.values()));
 				}
+			}
+		else if(IOUtils.isDevNull(outputFileOrNull)) {
+			w = BAMUtils.makeNilSAMFileWriter(header);
 			}
 		else
 			{
@@ -547,11 +552,8 @@ protected boolean evalJavaScriptBoolean(
 /** reads a Bed file and convert it to a IntervalTreeMap<Boolean> */
 protected IntervalTreeMap<Boolean> readBedFileAsBooleanIntervalTreeMap(final java.io.File file) throws java.io.IOException
 	{
-	java.io.BufferedReader r=null;
-	try
-		{
-		final  IntervalTreeMap<Boolean> intervals = new IntervalTreeMap<Boolean>();
-		r=com.github.lindenb.jvarkit.io.IOUtils.openFileForBufferedReading(file);
+	final  IntervalTreeMap<Boolean> intervals = new IntervalTreeMap<Boolean>();
+	try(java.io.BufferedReader r=com.github.lindenb.jvarkit.io.IOUtils.openFileForBufferedReading(file)) {
 		final BedLineCodec bedCodec=new BedLineCodec();
 		r.lines().
 			filter(line->!(line.startsWith("#") ||  com.github.lindenb.jvarkit.bed.BedLine.isBedHeader(line) ||  line.isEmpty())).
@@ -563,11 +565,8 @@ protected IntervalTreeMap<Boolean> readBedFileAsBooleanIntervalTreeMap(final jav
 			);	
 		return intervals;
 		}
-	finally
-		{
-		htsjdk.samtools.util.CloserUtil.close(r);
-		}
 	}
+
 
 
 /** compile the javascript script. Can be either from JavascriptFile or JavascriptExpr */
@@ -915,7 +914,13 @@ protected int doVcfToVcfMultipleStream(
 	}
 	
 }
-
+/** fill the content of a SAMProgramRecord */
+protected void fillSAMProgramRecord(SAMProgramRecord pg) {
+	if(pg==null) return;
+	pg.setCommandLine(this.getProgramCommandLine().replace('\t', ' '));
+	pg.setProgramVersion(this.getGitHash());
+	pg.setProgramName(this.getProgramName());
+	}
 
 
 }

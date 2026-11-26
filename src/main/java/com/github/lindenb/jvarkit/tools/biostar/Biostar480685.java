@@ -110,14 +110,12 @@ public int doWork(final List<String> args) {
 		final ReadClipper clipper = new ReadClipper();
 		header.setSortOrder(SAMFileHeader.SortOrder.unsorted);
 		final SAMProgramRecord prg =  header.createProgramRecord();
-		prg.setCommandLine(this.getProgramCommandLine());
-		prg.setProgramName(this.getProgramName());
-		prg.setProgramVersion(this.getGitHash());		
+		fillSAMProgramRecord(prg);
 		JVarkitVersion.getInstance().addMetaData(this, header);
 		out = this.writingBamArgs.openSamWriter(this.outputFile, header, true);
 		try(CloseableIterator<List<SAMRecord>> iter = new EqualIterator<>(
 				in.iterator(),
-				(A,B)->A.getReadName().compareTo(B.getReadName()))
+				(A,B)->A.getReadName().equals(B.getReadName()))
 				) {
 			while(iter.hasNext()) {
 				final List<SAMRecord> buffer = iter.next();

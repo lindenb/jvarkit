@@ -310,8 +310,7 @@ public class Biostar139647 extends Launcher
 			header.setSortOrder(SortOrder.unsorted);
 			header.setSequenceDictionary(dict);
 			final SAMProgramRecord pgr=header.createProgramRecord();
-			pgr.setProgramName(getProgramName());
-			pgr.setProgramVersion(getVersion());
+			super.fillSAMProgramRecord(pgr);
 			if(getProgramCommandLine().trim().isEmpty())
 				{
 				pgr.setCommandLine("(empty)");

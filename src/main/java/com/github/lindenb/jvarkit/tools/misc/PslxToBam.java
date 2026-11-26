@@ -177,9 +177,7 @@ public class PslxToBam extends Launcher
 				readGroupId=null;
 				}
 			final SAMProgramRecord prg = header.createProgramRecord();
-			prg.setCommandLine(super.getProgramCommandLine());
-			prg.setProgramName(getProgramName());
-			prg.setProgramVersion(getGitHash());
+			super.fillSAMProgramRecord(prg);
 			
 			JVarkitVersion.getInstance().addMetaData(this, header);
 			final SAMRecordFactory samRecordFactory = DefaultSAMRecordFactory.getInstance();

@@ -334,7 +334,7 @@ public class BamToHaplotypes extends MultiBamLauncher {
 				);
 		
 		if(this.paired_mode) {
-			try(EqualIterator<SAMRecord> iter = new EqualIterator<>(iter0,(A,B)->A.getReadName().compareTo(B.getReadName()))) {
+			try(EqualIterator<SAMRecord> iter = new EqualIterator<>(iter0,(A,B)->A.getReadName().equals(B.getReadName()))) {
 			while(iter.hasNext()) {
 					final LinkedList<SAMRecord> buffer = new LinkedList<>(iter.next());
 					SAMRecord R1= null;

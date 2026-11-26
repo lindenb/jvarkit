@@ -904,9 +904,7 @@ public class BlastToSam extends Launcher
 			final SAMProgramRecord prg2=header.createProgramRecord();
 			fillHeader(rx,prg2);
 			final SAMProgramRecord prg1=header.createProgramRecord();
-			prg1.setCommandLine(getProgramCommandLine());
-			prg1.setProgramVersion(getVersion());
-			prg1.setProgramName(getProgramName());
+			fillSAMProgramRecord(prg1);
 			prg1.setPreviousProgramGroupId(prg2.getId());
 			final SAMReadGroupRecord rg1;
 			

@@ -25,28 +25,30 @@ SOFTWARE.
 package com.github.lindenb.jvarkit.iterator;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 import htsjdk.samtools.util.PeekableIterator;
 
+/** a special iterator accumulating items on equality */
 public class EqualIterator<T> extends AbstractCloseableIterator<List<T>>
 	{
-	private final Comparator<T> comparator;
+	private final BiPredicate<T,T> comparator;
 	private final PeekableIterator<T> delegate;
-	public EqualIterator(final Iterator<T> delegate,final Comparator<T> comparator) {
-		this.delegate = new PeekableIterator<>(delegate);
-		this.comparator = comparator;
-		}
 	
+	public EqualIterator(final Iterator<T> delegate,final BiPredicate<T,T> test_equality) {
+		this.delegate = new PeekableIterator<>(delegate);
+		this.comparator = test_equality;
+		}
+
 	/** construct EqualIterator with default 'equals' comparator */
 	public EqualIterator(final Iterator<T> delegate) {
-		this(delegate,(A,B)->A.equals(B)?0:1);
+		this(delegate,(BiPredicate<T,T>)((A,B)->A.equals(B)));
 		}
 	
 	protected boolean same(final T t1,final T t2) {
-		return this.comparator.compare(t1, t2)==0;
+		return this.comparator.test(t1, t2);
 	}
 	
 	@Override

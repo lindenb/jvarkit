@@ -328,7 +328,7 @@ public int doWork(final List<String> args) {
 				}
 			pw.append("\n");
 			try(CloseableIterator<IBDRecord> iter0 = sorter.iterator()) {
-				final EqualIterator<IBDRecord> iter = new EqualIterator<>(iter0, (A,B)->A.compareSample(B));
+				final EqualIterator<IBDRecord> iter = new EqualIterator<>(iter0, (A,B)->A.compareSample(B)==0);
 				while(iter.hasNext()) {
 					final List<IBDRecord> row = iter.next();
 					final IBDRecord first = row.get(0);

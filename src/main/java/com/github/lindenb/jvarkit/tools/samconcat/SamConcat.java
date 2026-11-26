@@ -219,9 +219,7 @@ public class SamConcat extends Launcher
 				headerOut.addProgramRecord(pg);
 				}
 			final SAMProgramRecord pg=headerOut.createProgramRecord();
-			pg.setCommandLine(super.getProgramCommandLine().replace('\t', ' '));
-			pg.setProgramName(getProgramName());
-			pg.setProgramVersion(getVersion());
+			fillSAMProgramRecord(pg);
 				
 			
 			final List<Locatable> intervals;

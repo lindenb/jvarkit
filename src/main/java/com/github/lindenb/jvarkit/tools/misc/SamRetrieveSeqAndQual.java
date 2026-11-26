@@ -240,9 +240,7 @@ public class SamRetrieveSeqAndQual extends Launcher
 			SAMFileHeader header= samReader.getFileHeader().clone();
 			
 			SAMProgramRecord prg=header.createProgramRecord();
-			prg.setCommandLine(this.getProgramCommandLine());
-			prg.setProgramName(this.getProgramName());
-			prg.setProgramVersion(this.getVersion());
+			super.fillSAMProgramRecord(prg);
 			
 			samWriter  = writingBamArgs.openSAMFileWriter(bamOut, header, true);
 			iter=samReader.iterator();

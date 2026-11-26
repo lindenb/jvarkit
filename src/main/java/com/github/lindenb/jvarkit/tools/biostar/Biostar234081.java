@@ -99,9 +99,7 @@ public class Biostar234081 extends Launcher
 		final SAMFileHeader header= in.getFileHeader();
 		JVarkitVersion.getInstance().addMetaData(this, header);
 		final SAMProgramRecord prg = header.createProgramRecord();
-		prg.setProgramName(this.getProgramName());
-		prg.setProgramVersion(this.getGitHash());
-		prg.setCommandLine(this.getProgramCommandLine());
+		super.fillSAMProgramRecord(prg);
 		w = this.writingBamArgs.setReferencePath(this.reference).openSamWriter(this.outputFile,header,true);
 		iter=in.iterator();
 		while(iter.hasNext())

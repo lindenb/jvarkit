@@ -39,6 +39,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -301,7 +302,7 @@ public class RDFModel extends AbstractSet<Statement> implements Set<Statement> {
 			if(!StringUtils.isBlank(pfx)) return pfx+":"+RSRC.getLocalName();
 			return "<"+RSRC.getURI()+">";
 			};
-		final Comparator<Statement> compare=(A,B)->A.getSubject().compareTo(A.getSubject());
+		final BiPredicate<Statement,Statement> compare=(A,B)->A.getSubject().equals(A.getSubject());
 		
 		final EqualIterator<Statement> eq= new EqualIterator<>(iterator(), compare );
 		while(eq.hasNext()) {
@@ -368,7 +369,7 @@ public class RDFModel extends AbstractSet<Statement> implements Set<Statement> {
 			return pfx;
 			};
 			
-		final Comparator<Statement> compare=(A,B)->A.getSubject().compareTo(A.getSubject());
+		final BiPredicate<Statement,Statement> compare=(A,B)->A.getSubject().equals(A.getSubject());
 		
 		final EqualIterator<Statement> eq= new EqualIterator<>(iterator(), compare );
 		while(eq.hasNext()) {

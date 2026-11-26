@@ -288,9 +288,7 @@ public class MakeMiniBam extends Launcher {
 				
 				final SAMFileHeader header2= header.clone();
 				final SAMProgramRecord prg = header2.createProgramRecord();
-				prg.setProgramName(this.getProgramName());
-				prg.setProgramVersion(this.getGitHash());
-				prg.setCommandLine(this.getProgramCommandLine());
+				super.fillSAMProgramRecord(prg);
 				
 				JVarkitVersion.getInstance().addMetaData(this, header2);
 				header2.addComment("MiniBam : Bam was "+bamFile);

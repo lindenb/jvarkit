@@ -548,7 +548,7 @@ public class MiniGenotyper extends Launcher   {
         	    final Set<VCFHeaderLine> metaData=new HashSet<VCFHeaderLine>();	        		
 	        		
 		        try(CloseableIterator<Call> iter0 = sorter.iterator()) {
-		        	try(EqualIterator<Call> iter  = new EqualIterator<MiniGenotyper.Call>(iter0, (A,B)->A.compare1(B))) {
+		        	try(EqualIterator<Call> iter  = new EqualIterator<MiniGenotyper.Call>(iter0, (A,B)->A.compare1(B)==0)) {
 		            metaData.add(VCFStandardHeaderLines.getFormatLine(VCFConstants.GENOTYPE_KEY));
 		            metaData.add(VCFStandardHeaderLines.getFormatLine(VCFConstants.DEPTH_KEY));
 		            metaData.add(VCFStandardHeaderLines.getFormatLine(VCFConstants.GENOTYPE_ALLELE_DEPTHS));

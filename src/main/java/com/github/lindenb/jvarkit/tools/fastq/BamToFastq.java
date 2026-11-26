@@ -40,9 +40,7 @@ import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.util.CloseableIterator;
 import htsjdk.samtools.util.PeekableIterator;
-import htsjdk.samtools.util.SequenceUtil;
 import htsjdk.samtools.util.SortingCollection;
-import htsjdk.samtools.util.StringUtil;
 
 import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParametersDelegate;
@@ -56,6 +54,7 @@ import com.github.lindenb.jvarkit.jcommander.NoSplitter;
 import com.github.lindenb.jvarkit.jcommander.Program;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.log.Logger;
+import com.github.lindenb.jvarkit.samtools.BAMUtils;
 
 
 /**
@@ -166,22 +165,7 @@ public class BamToFastq extends MultiBamLauncher
 
 	/** convert SAMRecord to fastq */
 	private FastqRecord toFastq(final SAMRecord rec) {
-		String readString = SAMRecord.NULL_SEQUENCE==rec.getReadBases()?"":rec.getReadString();
-		String baseQualities = SAMRecord.NULL_QUALS==rec.getBaseQualities()?
-				StringUtils.repeat(readString.length(), '#'):
-				rec.getBaseQualityString();
-
-		
-		if(rec.getReadNegativeStrandFlag()) {
-			readString = SequenceUtil.reverseComplement(readString);
-			baseQualities = StringUtil.reverseString(baseQualities);
-			}
-		return new FastqRecord(
-				rec.getReadName(),
-				readString,
-				"",
-				baseQualities
-				);
+		return BAMUtils.samToFastq(rec);
 		}
 	
 	private FastqPairedWriter openFastqPairedWriter() throws IOException {
@@ -189,14 +173,9 @@ public class BamToFastq extends MultiBamLauncher
 		if(this.forwardFile==null && this.reverseFile==null) {
 			return factory.open(stdout());
 			}
-		else if(this.forwardFile!=null &&( this.reverseFile==null || this.forwardFile.equals(this.reverseFile))) {
-			return factory.open(this.forwardFile);
-			}
-		else if(this.forwardFile!=null && this.reverseFile!=null) {
-			return factory.open(this.forwardFile,this.reverseFile);
-			}
-		else {
-			throw new IOException("R1 undefined and R2 is defined");
+		else
+			{
+			return factory.create(this.forwardFile,this.reverseFile);
 			}
 		}
 	
@@ -341,7 +320,7 @@ public class BamToFastq extends MultiBamLauncher
 	
 				sortingSAMRecord.doneAdding();
 				try(CloseableIterator<SAMRecord> iter2=sortingSAMRecord.iterator()) {
-					try(EqualIterator<SAMRecord> eq = new EqualIterator<>(iter2,queryNameComparator)) {
+					try(EqualIterator<SAMRecord> eq = new EqualIterator<>(iter2,(A,B)->queryNameComparator.compare(A, B)==0)) {
 						while(eq.hasNext()) {
 							final List<SAMRecord> L = eq.next();
 							if(L.size()==2) {

@@ -163,7 +163,7 @@ public class UKBiobankDataSetTool extends Launcher {
 				tableW.println();
 				
 				try(CloseableIterator<Triple> it0 = sorting.iterator()) {
-					EqualIterator<Triple> it = new EqualIterator<>(it0,(A,B)->A.compare1(B));
+					EqualIterator<Triple> it = new EqualIterator<>(it0,(A,B)->A.compare1(B)==0);
 					while(it.hasNext()) {
 						final List<Triple> array = it.next();
 						final Triple first = array.get(0);

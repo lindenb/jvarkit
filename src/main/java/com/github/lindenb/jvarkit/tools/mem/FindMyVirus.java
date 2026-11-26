@@ -216,9 +216,7 @@ public class FindMyVirus extends Launcher
 				header2.addComment("Category:"+category.name());
 				header2.addComment("Description:"+category.getDescription());
 				final SAMProgramRecord rec=header2.createProgramRecord();
-				rec.setCommandLine(this.getProgramCommandLine());
-				rec.setProgramName(getProgramName());
-				rec.setProgramVersion(getVersion());
+				super.fillSAMProgramRecord(rec);
 				rec.setAttribute("CAT", category.name());
 				final Path outputFile= this.outputFile.getParent().resolve(IOUtils.getFilenameWithoutCommonSuffixes(this.outputFile)+"."+category.name()+FileExtensions.BAM);
 				LOG.info("Opening "+outputFile);

@@ -227,7 +227,7 @@ public class Biostar322664 extends Launcher
 						}
 					else
 						{
-						eq_range = new EqualIterator<>(iter,(R1,R2)->R1.getReadName().compareTo(R2.getReadName()));
+						eq_range = new EqualIterator<>(iter,(R1,R2)->R1.getReadName().equals(R2.getReadName()));
 						}
 					while(eq_range.hasNext()) {
 						final List<SAMRecord> array = eq_range.next();

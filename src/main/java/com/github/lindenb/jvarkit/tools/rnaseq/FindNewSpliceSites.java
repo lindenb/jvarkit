@@ -431,16 +431,12 @@ public class FindNewSpliceSites extends Launcher
 				
 				final SAMFileHeader header1= header0.clone();
 				final SAMProgramRecord p=header1.createProgramRecord();
-				p.setCommandLine(getProgramCommandLine());
-				p.setProgramVersion(getVersion());
-				p.setProgramName(getProgramName());
+				fillSAMProgramRecord(p);
 				this.sfw=this.writingBamArgs.openSamWriter(outputFile, header1, true);
 				
 				final SAMFileHeader header2 = header0.clone();
 				final SAMProgramRecord p2=header2.createProgramRecord();
-				p2.setCommandLine(getProgramCommandLine());
-				p2.setProgramVersion(getVersion());
-				p2.setProgramName(getProgramName());
+				fillSAMProgramRecord(p2);
 				this.weird=this.writingBamArgs.createSAMFileWriterFactory().makeSAMWriter(header2,true, new NullOuputStream());
 				
 				if(this.bedOut!=null) {

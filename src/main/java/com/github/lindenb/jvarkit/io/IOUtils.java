@@ -79,11 +79,15 @@ import htsjdk.samtools.util.BlockCompressedInputStream;
 import htsjdk.samtools.util.BlockCompressedOutputStream;
 import htsjdk.samtools.util.BlockCompressedStreamConstants;
 import htsjdk.samtools.util.CloserUtil;
+import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.util.RuntimeIOException;
 import htsjdk.samtools.util.StringUtil;
 
+/** I/O utilities for jvarkit */
 public class IOUtils {
+	/*  a special string for output stream writing nothing */
+	public static final String DEV_NULL="/dev/null";
 	/*
 	private static abstract class AbstractErrorChecker implements BooleanSupplier
 		{
@@ -460,9 +464,12 @@ public class IOUtils {
     public static OutputStream openPathForWriting(final Path file) throws IOException
 		{
     	if(file==null) throw new IllegalArgumentException("path is null");
-    	if(isCompressed(file)) {
+    	if(isDevNull(file)) {
+    		return OutputStream.nullOutputStream();
+    		}
+    	else if(isCompressed(file)) {
 	    	final String base = file.getFileName().toString();
-		    if (base.endsWith(".vcf.gz") ||base.endsWith(".bed.gz") || base.endsWith(".bgz"))
+		    if (base.endsWith(FileExtensions.COMPRESSED_VCF) || base.endsWith(".bed.gz") || base.endsWith(".bgz"))
 		    	{
 		        return new BlockCompressedOutputStream(
 		        		file,
@@ -507,7 +514,10 @@ public class IOUtils {
     /** open a printwriter, compress if it ends with *.gz  */
     public static PrintWriter openPathForPrintWriter(final Path file) throws IOException
 		{
-	    if (isCompressed(file))
+    	if(isDevNull(file)) {
+    		return new PrintWriter(OutputStream.nullOutputStream(),false,Charset.forName("UTF-8"));
+    		}
+    	else if (isCompressed(file))
 	    	{
 	        return new PrintWriter( openPathForWriting(file),false,Charset.forName("UTF-8"));
 	    	}
@@ -517,7 +527,7 @@ public class IOUtils {
 	    	}         
 		}
     
-    public static LineReader openFileForLineReader(File file) throws IOException
+    public static LineReader openFileForLineReader(final File file) throws IOException
 		{
     	return new SynchronousLineReader(openFileForReading(file));
 		}
@@ -878,6 +888,20 @@ public class IOUtils {
 			}
 		}
 
+
+	/** return true if file looks like /dev/null*/
+	public static boolean isDevNull(final File p) {
+		return p!=null && isDevNull(p.toPath());
+		}
+	
+	/** return true if path looks like /dev/null*/
+	public static boolean isDevNull(final Path p) {
+		return p!=null && p.isAbsolute()
+				&& p.getNameCount()==2 
+				&& p.getName(0).toString().equals("dev")
+				&& p.getName(1).toString().equals("null")
+				;
+		}
 	
 	/** write something in a file */
 	public static void cat(final Object o,final File out, boolean append)

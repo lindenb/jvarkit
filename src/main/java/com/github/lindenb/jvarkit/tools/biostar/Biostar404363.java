@@ -184,9 +184,7 @@ public class Biostar404363 extends Launcher {
 				}
 			final SAMFileHeader header = in.getFileHeader();
 			final SAMProgramRecord prg =  header.createProgramRecord();
-			prg.setCommandLine(this.getProgramCommandLine());
-			prg.setProgramName(this.getProgramName());
-			prg.setProgramVersion(this.getGitHash());
+			super.fillSAMProgramRecord(prg);
 			final SAMSequenceDictionary dict = SequenceDictionaryUtils.extractRequired(header);
 			final ContigNameConverter contigNameConverter=ContigNameConverter.fromOneDictionary(dict);
 			

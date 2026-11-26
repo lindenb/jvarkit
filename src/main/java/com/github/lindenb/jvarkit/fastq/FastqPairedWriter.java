@@ -26,6 +26,9 @@ package com.github.lindenb.jvarkit.fastq;
 
 import java.io.Closeable;
 
+import com.github.lindenb.jvarkit.samtools.BAMUtils;
+
+import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.fastq.FastqRecord;
 
 public interface FastqPairedWriter extends Closeable {
@@ -35,5 +38,8 @@ public default void write(final FastqRecordPair pair) {
 	}
 
 public void write(final FastqRecord r1,final FastqRecord r2);
-
+/** write sam record as fastq, reverse sequence if needed */
+public default void writeSAM(final SAMRecord r1,final SAMRecord r2) {
+	write(BAMUtils.samToFastq(r1),BAMUtils.samToFastq(r2));
+	}
 }

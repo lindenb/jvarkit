@@ -92,7 +92,7 @@ public class SetFileFromBed extends AbstractSetFileTool {
 					blr.setContigNameConverter(getContigConverter());
 
 					try(PrintWriter pw = super.openPathOrStdoutAsPrintWriter(this.outputFile)) {
-						final EqualIterator<BedLine> iter = new EqualIterator<BedLine>(blr.stream().iterator(),(A,B)->bed2name(A).compareTo(bed2name(B)));
+						final EqualIterator<BedLine> iter = new EqualIterator<BedLine>(blr.stream().iterator(),(A,B)->bed2name(A).equals(bed2name(B)));
 						while(iter.hasNext()) {
 							final List<BedLine> lines = iter.next();
 							final List<Locatable> L = disable_interval_merge?

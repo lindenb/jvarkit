@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
 import htsjdk.samtools.fastq.FastqConstants;
 /** utilities for FASTQ */
 public class FastqUtils {
+
 public static File validateFastqFilename(final File f) {
 	final String s = f.getName();
 	final FastqConstants.FastqExtensions extensions[] = FastqConstants.FastqExtensions.values();
@@ -40,4 +41,7 @@ public static File validateFastqFilename(final File f) {
 					+ Arrays.stream(extensions).map(S->S.getExtension()).collect(Collectors.joining(";")));
 	return f;
 	}
+
+
+
 }

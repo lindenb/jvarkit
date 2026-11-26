@@ -259,9 +259,7 @@ public class BamPhased01 extends OnePassBamLauncher {
 		final SAMFileHeader outHeader= super.createOutputHeader(headerIn);
 		
 		this.samProgramRecord = outHeader.createProgramRecord();
-		this.samProgramRecord.setProgramName(this.getProgramName());
-		this.samProgramRecord.setProgramVersion(this.getVersion());
-		this.samProgramRecord.setCommandLine(this.getProgramCommandLine());
+		super.fillSAMProgramRecord(this.samProgramRecord);
 		if(this.paired_mode) outHeader.setSortOrder(SAMFileHeader.SortOrder.unknown);
 		
 		this.samplesInBam = BAMUtils.getSampleNames(headerIn);
@@ -285,7 +283,7 @@ public class BamPhased01 extends OnePassBamLauncher {
 	@Override
 	protected void scanIterator(final SAMFileHeader headerIn,final CloseableIterator<SAMRecord> iter0,final SAMFileWriter sfw) {
 		if(this.paired_mode) {
-			try(EqualIterator<SAMRecord> iter = new EqualIterator<>(iter0,(A,B)->A.getReadName().compareTo(B.getReadName()))) {
+			try(EqualIterator<SAMRecord> iter = new EqualIterator<>(iter0,(A,B)->A.getReadName().equals(B.getReadName()))) {
 			while(iter.hasNext()) {
 					final LinkedList<SAMRecord> buffer = new LinkedList<>(iter.next());
 					SAMRecord R1= null;

@@ -30,17 +30,22 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.github.lindenb.jvarkit.fastq.FastqUtils;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.locatable.SimpleInterval;
 
 import htsjdk.samtools.SAMFileHeader;
+import htsjdk.samtools.SAMFileWriter;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMTag;
 import htsjdk.samtools.SAMUtils;
 import htsjdk.samtools.SamInputResource;
+import htsjdk.samtools.fastq.FastqRecord;
 import htsjdk.samtools.util.IOUtil;
 import htsjdk.samtools.util.Locatable;
+import htsjdk.samtools.util.ProgressLoggerInterface;
+import htsjdk.samtools.util.SequenceUtil;
 import htsjdk.samtools.util.StringUtil;
 
 /** utilities for samtools */
@@ -141,5 +146,63 @@ public static SamInputResource newSamInputResource(final String uri) {
 		}
 	}
 
+/** return true if these are a read and his mate */
+public static boolean isReadAndHisMate(final SAMRecord rec, final SAMRecord mate)  {
+    if (!rec.getReadPairedFlag()) return false;
+    if (!mate.getReadPairedFlag()) return false;
+    if (!rec.getReadName().equals(mate.getReadName())) return false;
+    if( rec.getFirstOfPairFlag()  && mate.getSecondOfPairFlag()) return true;
+    if( mate.getFirstOfPairFlag() && rec.getSecondOfPairFlag()) return true;
+    return false;
+    }
+
+/** a SAMFileWriter that doesn't write anything */
+private static class NilSAMFileWriter implements SAMFileWriter {
+	private final SAMFileHeader hdr;
+	NilSAMFileWriter(final SAMFileHeader hdr) {
+		this.hdr = hdr;
+		}
+	@Override
+	public void setProgressLogger(ProgressLoggerInterface progress) {
+		
+		}
+	@Override
+	public SAMFileHeader getFileHeader() {
+		return hdr;
+		}
+	@Override
+	public void addAlignment(SAMRecord alignment) {
+		}
+	@Override
+	public void close() {
+		
+		}
+	}
+
+/** return and SAMFileWriter that does nothing */
+public static SAMFileWriter makeNilSAMFileWriter(final SAMFileHeader h) {
+	return new NilSAMFileWriter(h);
+	}
+
+
+/** convert SAMRecord to fastq */
+public static FastqRecord samToFastq(final SAMRecord rec) {
+	String readString = SAMRecord.NULL_SEQUENCE==rec.getReadBases()?"":rec.getReadString();
+	String baseQualities = SAMRecord.NULL_QUALS==rec.getBaseQualities()?
+			StringUtils.repeat(readString.length(), '#'):
+			rec.getBaseQualityString();
+
+	
+	if(rec.getReadNegativeStrandFlag()) {
+		readString = SequenceUtil.reverseComplement(readString);
+		baseQualities = StringUtil.reverseString(baseQualities);
+		}
+	return new FastqRecord(
+			rec.getReadName(),
+			readString,
+			"",
+			baseQualities
+			);
+	}
 
 }

@@ -222,7 +222,7 @@ public class RepairFastq extends Launcher {
 						}
 					sorter.doneAdding();
 					try(CloseableIterator<OneRead> iter1= sorter.iterator()) {
-						EqualIterator<OneRead> iter = new EqualIterator<>(iter1,readNameCompare1);
+						EqualIterator<OneRead> iter = new EqualIterator<>(iter1,(A,B)->readNameCompare1.compare(A, B)==0);
 						while(iter.hasNext()) {
 							final List<OneRead> reads = fixPair(iter.next());
 							if(reads.size()==2) {
@@ -254,7 +254,7 @@ public class RepairFastq extends Launcher {
 						}
 					sorter.doneAdding();
 					try(CloseableIterator<OneRead> iter1= sorter.iterator()) {
-						final EqualIterator<OneRead> iter = new EqualIterator<>(iter1,readNameCompare1);
+						final EqualIterator<OneRead> iter = new EqualIterator<>(iter1,(A,B)->readNameCompare1.compare(A, B)==0);
 						while(iter.hasNext()) {
 							final List<OneRead> reads = fixPair(iter.next());
 							if(reads.size()==2 && reads.get(0).side==1 &&  reads.get(1).side==2) {

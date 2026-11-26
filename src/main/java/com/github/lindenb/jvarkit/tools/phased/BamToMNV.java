@@ -146,7 +146,7 @@ public class BamToMNV extends Launcher {
 			int count_alt_ref=0;
 			int count_ref_alt=0;
 			
-			final EqualIterator<SAMRecord> equal_range = new EqualIterator<>(records.iterator(),(A,B)->A.getReadName().compareTo(B.getReadName()));
+			final EqualIterator<SAMRecord> equal_range = new EqualIterator<>(records.iterator(),(A,B)->A.getReadName().equals(B.getReadName()));
 			while(equal_range.hasNext()) {
 				final List<SAMRecord> L = equal_range.next();
 				int[] count_REF = new int[]{0,0};

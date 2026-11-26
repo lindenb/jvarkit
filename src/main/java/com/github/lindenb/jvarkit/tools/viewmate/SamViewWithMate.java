@@ -179,9 +179,7 @@ public class SamViewWithMate
 				JVarkitVersion.getInstance().addMetaData(this, header);
 				
 				final SAMProgramRecord smr = header.createProgramRecord();
-				smr.setProgramName(this.getProgramName());
-				smr.setProgramVersion(this.getGitHash());
-				smr.setCommandLine(this.getProgramCommandLine());
+				fillSAMProgramRecord(smr);
 				
 				try(SAMFileWriter sw = this.writingBamArgs.openSamWriter(this.outputPath,header, true)) {
 					if(queryList.isEmpty())

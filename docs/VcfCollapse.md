@@ -217,7 +217,7 @@ public class VcfCollapse extends OnePassVcfLauncher {
 		final boolean sv_flag = h0.getInfoHeaderLine(VCFConstants.SVTYPE)!=null &&  h0.getInfoHeaderLine("SVLEN")!=null;
 		JVarkitVersion.getInstance().addMetaData(this, h1);
 		out.writeHeader(h1);
-		try(EqualIterator<VariantContext> eqiter=new EqualIterator<VariantContext>(iterin, (V1,V2)->(same(V1,V2)?0:1))) {
+		try(EqualIterator<VariantContext> eqiter=new EqualIterator<VariantContext>(iterin, (V1,V2)->same(V1,V2))) {
 			while(eqiter.hasNext()) {
 				final List<VariantContext> row0 = eqiter.next();
 				/* give a chance to break things for SV, etc... */

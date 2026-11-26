@@ -170,10 +170,10 @@ public class Biostar9556602 extends OnePassVcfLauncher {
 			out.writeHeader(header);
 			try(EqualIterator<VariantContext> iter = new EqualIterator<>(iter0,(V1,V2)->{
 				int i = dictCmp.compare(V1.getContig(),V2.getContig());
-				if(i!=0) return i;
+				if(i!=0) return false;
 				i = Integer.compare(V1.getStart(), V2.getStart());
-				if(i!=0) return i;
-				return V1.getReference().compareTo(V2.getReference());
+				if(i!=0) return false;
+				return V1.getReference().equals(V2.getReference());
 				}) ) {
 				while(iter.hasNext()) {
 					final List<VariantContext> array = iter.next().stream().

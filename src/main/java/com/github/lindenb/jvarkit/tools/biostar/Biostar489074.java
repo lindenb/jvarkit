@@ -252,7 +252,7 @@ protected int processInput(final SAMFileHeader header, final CloseableIterator<S
 			
 		try(CloseableIterator<List<SAMRecord>> iter = new EqualIterator<>(
 				iter0,
-				(A,B)->A.getReadName().compareTo(B.getReadName()))
+				(A,B)->A.getReadName().equals(B.getReadName()))
 					) {
 			while(iter.hasNext()) {
 				final List<SAMRecord> buffer = iter.next();

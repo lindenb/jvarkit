@@ -28,6 +28,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.util.Objects;
+
+import com.github.lindenb.jvarkit.io.IOUtils;
 
 import htsjdk.samtools.fastq.BasicFastqWriter;
 import htsjdk.samtools.fastq.FastqRecord;
@@ -53,6 +56,54 @@ public FastqPairedWriterFactory setAsyncIo(boolean useAsyncIo) {
 public boolean isAsyncIo() {
 	return useAsyncIo;
 	}
+/**
+if f1 and f2 are null  returns writer on stream 'os'
+otherwise calls create(f1,f2)
+* */
+public FastqPairedWriter create(final PrintStream os,final Path f1,final Path f2) throws IOException {
+	if(f1==null && f2==null) return open(os);
+	return create(f1,f2);
+	}
+
+/**
+if f1 and f2 are null  returns writer on stream 'os'
+otherwise calls create(f1,f2)
+* */
+public FastqPairedWriter create(final PrintStream os,final File f1,final File f2) throws IOException {
+	if(f1==null && f2==null) return open(os);
+	return create(f1,f2);
+	}
+
+/**
+ if f1 and f2 are null: returns createNullWriter
+ if f1 is null or "/dev/null" and f2 is null or 'dev/null: returns createNullWriter
+ if f1==null && f2!=null: throw error 
+ if f1!=null && f2==null : return interleaved
+ if f1!=null && f1==f2 : return interleaved to f1
+ otherwise return standard paired read writer
+ * */
+public FastqPairedWriter create(final File f1,final File f2) throws IOException {
+	if((f1==null || IOUtils.isDevNull(f1)) && (f2==null || IOUtils.isDevNull(f2))) return createNullWriter();
+	if(f1==null && f2!=null) throw new IllegalArgumentException("fastq R2 defined as "+f2+" but fastq R1 undefined");
+	if(f1!=null && f2==null) return open(f1);
+	if(f1!=null && f2!=null && f1.equals(f2)) return open(f1);
+	return open(f1,f2);
+	}
+/**
+if f1 and f2 are null: returns createNullWriter
+if f1 is null or "/dev/null" and f2 is null or 'dev/null: returns createNullWriter
+if f1==null && f2!=null: throw error 
+if f1!=null && f2==null : return interleaved
+if f1!=null && f1==f2 : return interleaved to f1
+otherwise return standard paired read writer
+* */
+public FastqPairedWriter create(final Path f1,final Path f2) throws IOException {
+	if((f1==null || IOUtils.isDevNull(f1)) && (f2==null || IOUtils.isDevNull(f2))) return createNullWriter();
+	if(f1==null && f2!=null) throw new IllegalArgumentException("fastq R2 defined as "+f2+" but fastq R1 undefined");
+	if(f1!=null && f2==null) return open(f1);
+	if(f1!=null && f2!=null && f1.equals(f2)) return open(f1);
+	return open(f1,f2);
+	}
 
 /** write reads into two paths */
 public FastqPairedWriter open(final Path f1,final Path f2) throws IOException {
@@ -68,6 +119,9 @@ private FastqWriterFactory newFastqWriterFactory() {
 
 /** write reads into two files */
 public FastqPairedWriter open(final File f1,final File f2) throws IOException {
+	Objects.requireNonNull(f1, "R1 is null");
+	Objects.requireNonNull(f2, "R2 is null");
+	if(f1.equals(f2)) throw new IllegalArgumentException("same fastq file R1/R2 : "+f1+" "+f2);
 	final FastqWriterFactory qfw = newFastqWriterFactory();
 	final FastqWriter w1 = qfw.newWriter(FastqUtils.validateFastqFilename(f1));
 	final FastqWriter w2 = qfw.newWriter(FastqUtils.validateFastqFilename(f2));
@@ -82,6 +136,7 @@ public FastqPairedWriter open(final Path path) throws IOException {
 
 /** write interleaved reads in one file */
 public FastqPairedWriter open(final File fqFile) throws IOException {
+	Objects.requireNonNull(fqFile, "file is null");
 	final FastqWriterFactory qfw = newFastqWriterFactory();
 	final FastqWriter w = qfw.newWriter(fqFile);
 	return new OneWriter(w);
@@ -101,7 +156,7 @@ public static FastqPairedWriter createNullWriter() {
 	@Override
 	public void close() throws IOException {}
 	};
-}
+	}
 
 private static abstract class AbstractPairWriter implements FastqPairedWriter {
 	final protected FastqWriter fq1w;

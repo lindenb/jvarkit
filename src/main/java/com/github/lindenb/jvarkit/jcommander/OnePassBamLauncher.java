@@ -114,9 +114,7 @@ protected Function<SAMRecord,List<SAMRecord>> createSAMRecordFunction() {
 /** create a new program SAM record in the header */
 protected SAMProgramRecord createProgramRecord(final SAMFileHeader header2) {
 	final SAMProgramRecord samProgramRecord = header2.createProgramRecord();
-	samProgramRecord.setProgramName(this.getProgramName());
-	samProgramRecord.setProgramVersion(this.getGitHash());
-	samProgramRecord.setCommandLine(getProgramCommandLine().replace('\t', ' '));
+	fillSAMProgramRecord(samProgramRecord);
 	return samProgramRecord;
 	}
 
