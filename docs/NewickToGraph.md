@@ -46,6 +46,10 @@ Usage: newick2graph [options] Files
 
 [https://github.com/lindenb/jvarkit/tree/master/src/main/java/com/github/lindenb/jvarkit/tools/newick2graph/NewickToGraph.java](https://github.com/lindenb/jvarkit/tree/master/src/main/java/com/github/lindenb/jvarkit/tools/newick2graph/NewickToGraph.java)
 
+### Unit Tests
+
+[https://github.com/lindenb/jvarkit/tree/master/src/test/java/com/github/lindenb/jvarkit/tools/newick2graph/NewickToGraphTest.java](https://github.com/lindenb/jvarkit/tree/master/src/test/java/com/github/lindenb/jvarkit/tools/newick2graph/NewickToGraphTest.java)
+
 
 ## Contribute
 
@@ -140,7 +144,36 @@ $ java -jar dist/jvarkit.jar newick2graph --format gexf jeter.newick  | xmllint 
   </graph>
 </gexf>
 
-
+$ java -jar dist/jvarkit.jar newick2graph --format json jeter.newick 
+{
+  "children": [
+    {
+      "name": "B",
+      "distance": 6.0
+    },
+    {
+      "distance": 5.0,
+      "children": [
+        {
+          "name": "A",
+          "distance": 5.0
+        },
+        {
+          "name": "C",
+          "distance": 3.0
+        },
+        {
+          "name": "E",
+          "distance": 4.0
+        }
+      ]
+    },
+    {
+      "name": "D",
+      "distance": 11.0
+    }
+  ]
+}
 ```
 
 
