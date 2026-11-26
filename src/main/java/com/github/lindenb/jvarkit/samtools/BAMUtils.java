@@ -159,12 +159,13 @@ public static boolean isReadAndHisMate(final SAMRecord rec, final SAMRecord mate
 /** a SAMFileWriter that doesn't write anything */
 private static class NilSAMFileWriter implements SAMFileWriter {
 	private final SAMFileHeader hdr;
+	private ProgressLoggerInterface progress;
 	NilSAMFileWriter(final SAMFileHeader hdr) {
 		this.hdr = hdr;
 		}
 	@Override
 	public void setProgressLogger(ProgressLoggerInterface progress) {
-		
+		this.progress=progress;
 		}
 	@Override
 	public SAMFileHeader getFileHeader() {
@@ -172,6 +173,7 @@ private static class NilSAMFileWriter implements SAMFileWriter {
 		}
 	@Override
 	public void addAlignment(SAMRecord alignment) {
+		if(progress!=null ) progress.record(alignment);
 		}
 	@Override
 	public void close() {
@@ -183,7 +185,6 @@ private static class NilSAMFileWriter implements SAMFileWriter {
 public static SAMFileWriter makeNilSAMFileWriter(final SAMFileHeader h) {
 	return new NilSAMFileWriter(h);
 	}
-
 
 /** convert SAMRecord to fastq */
 public static FastqRecord samToFastq(final SAMRecord rec) {

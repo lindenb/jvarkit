@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 
 import htsjdk.samtools.util.PeekableIterator;
 
@@ -36,6 +37,7 @@ public class EqualIterator<T> extends AbstractCloseableIterator<List<T>>
 	{
 	private final BiPredicate<T,T> comparator;
 	private final PeekableIterator<T> delegate;
+	private final Supplier<List<T>> list_maker = ()->new ArrayList<>();
 	
 	public EqualIterator(final Iterator<T> delegate,final BiPredicate<T,T> test_equality) {
 		this.delegate = new PeekableIterator<>(delegate);
@@ -50,11 +52,11 @@ public class EqualIterator<T> extends AbstractCloseableIterator<List<T>>
 	protected boolean same(final T t1,final T t2) {
 		return this.comparator.test(t1, t2);
 	}
-	
+		
 	@Override
 	protected List<T> advance() {
 		if(!delegate.hasNext()) return null;
-		final List<T> L= new ArrayList<>();
+		final List<T> L= list_maker.get();
 		L.add(delegate.next());
 		while(delegate.hasNext()) {
 			final T rec2 = delegate.peek();

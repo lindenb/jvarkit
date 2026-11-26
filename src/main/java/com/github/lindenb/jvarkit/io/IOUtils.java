@@ -129,6 +129,7 @@ public class IOUtils {
 			}
 		}*/
 	
+	
 	/** check directory is readeable and return the directory */
 	public static Path assertDirectoryIsReadable(final Path dir) {
 		IOUtil.assertDirectoryIsReadable(dir==null?null:dir.toFile());
@@ -889,6 +890,10 @@ public class IOUtils {
 		}
 
 
+	public static Path dev_null() {
+		return Paths.get(DEV_NULL);
+		}
+	
 	/** return true if file looks like /dev/null*/
 	public static boolean isDevNull(final File p) {
 		return p!=null && isDevNull(p.toPath());

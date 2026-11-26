@@ -254,7 +254,6 @@ public class WritingBamArgs
 	
 	public SAMFileWriter openSamWriter(final Path outputFileOrNull,SAMFileHeader header,boolean presorted) {
 		final htsjdk.samtools.SAMFileWriterFactory sfw= this.createSAMFileWriterFactory();
-		
 		final SAMFileWriter w;
 		if(outputFileOrNull==null)
 			{

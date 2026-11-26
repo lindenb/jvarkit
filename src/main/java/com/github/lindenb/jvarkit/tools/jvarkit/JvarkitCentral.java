@@ -154,6 +154,7 @@ import com.github.lindenb.jvarkit.tools.dict2R.DictToR;
 import com.github.lindenb.jvarkit.tools.dict2bed.DictToBed;
 import com.github.lindenb.jvarkit.tools.dict2vcf.DictToVcf;
 import com.github.lindenb.jvarkit.tools.dict2xml.DictToXml;
+import com.github.lindenb.jvarkit.tools.downsamplebam2cov.DownSampleBamToCoverage;
 import com.github.lindenb.jvarkit.tools.drageninv.DragenBndToInversion;
 import com.github.lindenb.jvarkit.tools.dragentransloc.DragenTransloc;
 import com.github.lindenb.jvarkit.tools.eva.EVADumpFiles;
@@ -785,6 +786,7 @@ public class JvarkitCentral {
 		command(DictToXml.class);
 		command(DictToR.class);
 		command(DictToVcf.class);
+		command(DownSampleBamToCoverage.class);
 		command(DragenBndToInversion.class);
 		command(DragenTransloc.class);
 		command(CompareBamAndBuild.class);

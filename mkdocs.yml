@@ -129,6 +129,7 @@ nav:
         - "dict2r" : DictToR.md
         - "dict2vcf" : DictToVcf.md
         - "dict2xml" : DictToXml.md
+        - "downsamplebam2cov" : DownSampleBamToCoverage.md
         - "dragenbnd2inv" : DragenBndToInversion.md
         - "dragentransloc" : DragenTransloc.md
         - "evadumpfiles" : EVADumpFiles.md
