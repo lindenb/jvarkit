@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import com.beust.jcommander.Parameter;
+import com.beust.jcommander.ParametersDelegate;
 import com.github.lindenb.jvarkit.bio.SequenceDictionaryUtils;
 import com.github.lindenb.jvarkit.fastq.FastqPairedReaderFactory;
 import com.github.lindenb.jvarkit.fastq.FastqPairedWriter;
@@ -14,13 +15,20 @@ import com.github.lindenb.jvarkit.fastq.FastqPairedWriterFactory;
 import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.log.Logger;
 import com.github.lindenb.jvarkit.samtools.BAMUtils;
+import com.github.lindenb.jvarkit.util.JVarkitVersion;
 
+import htsjdk.samtools.Cigar;
+import htsjdk.samtools.CigarElement;
+import htsjdk.samtools.CigarOperator;
 import htsjdk.samtools.SAMFileHeader;
+import htsjdk.samtools.SAMFileWriter;
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
+import htsjdk.samtools.SAMTag;
 import htsjdk.samtools.SamReader;
 import htsjdk.samtools.SamReaderFactory;
+import htsjdk.samtools.TextCigarCodec;
 import htsjdk.samtools.fastq.FastqWriter;
 import htsjdk.samtools.util.CloseableIterator;
 
@@ -33,37 +41,54 @@ public class DownSampleBamToCoverage extends Launcher {
 	private String contigRegex = "(chr)?[0-9]+";
 	@Parameter(names={"--coverage"},description="Max coverage")
 	private int expect_coverage_int = 1;
+	@Parameter(names={"--o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT)
+	private Path output = null;
 
-    @Parameter(names={"-R1","--forward"},description="Save fastq_R1 to file (default: stdout)")
-    private File forwardFQFile = null;
-
-    @Parameter(names={"-R2","--reverse"},description="Save fastq_R2 to file (default: interlaced with forward)")
-    private File reverseFQFile = null;
+    @ParametersDelegate
+    private WritingBamArgs writingBam=new WritingBamArgs();
 
 	
-    private FastqPairedWriter openFastqWriter()  throws IOException {
-    	if(forwardFQFile==null) return FastqPairedWriterFactory.createNullWriter();
-    	final FastqPairedWriterFactory wf = new FastqPairedWriterFactory();
-    	if(forwardFQFile!=null && reverseFQFile==null) {
-    		return wf.open(forwardFQFile);
+
+    private boolean testCoverage(byte[] coverage,byte maxcov,int ref1,Cigar cigar) {
+    	for(CigarElement ce: cigar.getCigarElements()) {
+    		final CigarOperator op = ce.getOperator();
+    		if(op.consumesReferenceBases()) {
+    			final int n= ce.getLength();
+    			if(op.consumesReadBases()) {
+    				for(int i=0;i<n;i++) {
+    					final int pos0= (ref1+i-1);
+    					if(pos0 <0 || pos0>=coverage.length) continue;
+    					if(((int)coverage[pos0]) > (int)maxcov) return false;
+    					}
+    				}
+    			ref1+=n;
+    			}
     		}
-    	else
-    		{
-    		return wf.open(forwardFQFile,reverseFQFile);
+    	return true;
+    	}
+    private void applyCoverage(byte[] coverage,int ref1,Cigar cigar) {
+    	for(CigarElement ce: cigar.getCigarElements()) {
+    		final CigarOperator op = ce.getOperator();
+    		if(op.consumesReferenceBases()) {
+    			final int n= ce.getLength();
+    			if(op.consumesReadBases()) {
+    				for(int i=0;i<n;i++) {
+    					final int pos0= (ref1+i-1);
+    					if(pos0 <0 || pos0>=coverage.length) continue;
+    					coverage[pos0]++;
+    					}
+    				}
+    			ref1+=n;
+    			}
     		}
     	}
-
-    
 	@Override
 	public int doWork(List<String> args) {
 		if(expect_coverage_int<1 || expect_coverage_int>= Byte.MAX_VALUE) {
 			LOG.error("coverage should be 1<= "+expect_coverage_int+" < "+ Byte.MAX_VALUE);
 			return -1;
 			}
-		if(forwardFQFile==null && reverseFQFile!=null) {
-			LOG.error("R2 defined but R1 is not");
-			return -1;
-			}
+		
 		final byte coverage = (byte)expect_coverage_int;
 		try {
 			final String input = super.oneAndOnlyOneFile(args);
@@ -89,18 +114,45 @@ public class DownSampleBamToCoverage extends Launcher {
 					LOG.error("no contig matching regex" +this.contigRegex+" was found.");
 					return -1;
 					}
+				
+				final SAMFileHeader header2 = header.clone();
+				JVarkitVersion.getInstance().addMetaData(this, header2);
+				
 				try(SamReader sr2 = srf.open(BAMUtils.newSamInputResource(input))) {
 					try(CloseableIterator<SAMRecord> iter=sr1.iterator()) {
-						try(FastqPairedWriter fq_paired_w= openFastqWriter()) {
+						try(SAMFileWriter w= this.writingBam.setReferencePath(fasta).openSamWriter(this.output, header2,true)) {
 							while(iter.hasNext()) {
 								final SAMRecord rec = iter.next();
 								if(rec.getReadUnmappedFlag()) continue;
 								if(rec.isSecondaryOrSupplementary()) continue;
-								if(!rec.getReadPairedFlag())continue;
-								if(rec.getMateUnmappedFlag()) continue;
 								if(tid2coverage[rec.getReferenceIndex()]==null) continue;
+								if(!testCoverage(tid2coverage[rec.getReferenceIndex()], coverage, rec.getAlignmentStart(), rec.getCigar())) {
+									continue;
+									}
+								if(rec.getReadPairedFlag()) {
+									if(rec.getMateUnmappedFlag()) continue;
+									if(tid2coverage[rec.getMateReferenceIndex()]==null) continue;
+									Cigar mateCigar;
+									final int mate_align_start;
+									if(rec.hasAttribute(SAMTag.MC)) {
+										final String mate_cigar_str = (String)rec.getAttribute(SAMTag.MC);
+										mateCigar = TextCigarCodec.decode(mate_cigar_str);
+										mate_align_start = rec.getMateAlignmentStart();
+										}
+									else
+										{
+										final SAMRecord mate_rec= sr2.queryMate(rec);
+										if(mate_rec==null) continue;
+										mateCigar = mate_rec.getCigar();
+										mate_align_start = mate_rec.getAlignmentStart();
+										}
+									if(!testCoverage(tid2coverage[rec.getMateReferenceIndex()], coverage, mate_align_start, mateCigar)) {
+										continue;
+										}
+									}
+								applyCoverage(tid2coverage[rec.getReferenceIndex()], rec.getAlignmentStart(), rec.getCigar());
+								w.addAlignment(rec);
 								}
-							}
 						}
 					}
 				}
