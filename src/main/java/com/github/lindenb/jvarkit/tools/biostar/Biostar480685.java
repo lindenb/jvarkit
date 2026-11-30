@@ -81,7 +81,7 @@ private Path outputFile = null;
 @Parameter(names= {"-R","--reference"},description=CRAM_INDEXED_REFENCE)
 private Path faidx;
 @ParametersDelegate
-private WritingBamArgs writingBamArgs=new WritingBamArgs();
+private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 
 @Override

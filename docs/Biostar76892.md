@@ -34,7 +34,7 @@ Usage: biostar76892 [options] Files
     -o, --output
       Output file. Optional . Default: stdout
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

@@ -125,7 +125,7 @@ public class VcfToBam extends Launcher
 	@Parameter(names={"-r","-R","--reference"},description=INDEXED_FASTA_REFERENCE_DESCRIPTION,required=true)
 	private Path faidx=null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@Parameter(names="--fragmentsize",description="fragment size (TLEN)")
 	private int fragmentSize=600;
 	@Parameter(names="--readsize",description="read size")

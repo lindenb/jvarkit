@@ -108,7 +108,7 @@ public class Biostar76892 extends Launcher
 	private int distance = 30 ;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
     
 	@Override
 	public int doWork(final List<String> args) {

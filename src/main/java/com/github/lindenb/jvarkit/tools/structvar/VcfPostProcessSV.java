@@ -90,7 +90,7 @@ public class VcfPostProcessSV extends OnePassVcfLauncher {
 	@Parameter(names={"-no-summary"},description="remove summary count")
 	private boolean disable_summary = false;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
 	@Override

@@ -118,7 +118,7 @@ public class Biostar173114 extends Launcher
 
 	
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs =new WritingBamArgs().setBestCompression();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs =new com.github.lindenb.jvarkit.samtools.WritingBamArgs().setBestCompression();
 	
 	@Override
 	public int doWork(final List<String> args) {

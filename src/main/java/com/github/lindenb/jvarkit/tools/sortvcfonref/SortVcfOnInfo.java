@@ -92,7 +92,7 @@ public class SortVcfOnInfo extends OnePassVcfLauncher {
     private VCFInfoHeaderLine infoDecl;
     
     @ParametersDelegate
-    private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+    private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
     
     

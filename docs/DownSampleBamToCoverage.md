@@ -35,6 +35,9 @@ Usage: downsamplebam2cov [options] Files
     -n, -c, --coverage
       Max coverage
       Default: 1
+    --disable-overlap-detection
+      disable paired read overlap detection
+      Default: false
     -h, --help
       print help and exit
     --helpFormat
@@ -69,7 +72,7 @@ Usage: downsamplebam2cov [options] Files
       remove paired reads mapping on different chromosomes
       Default: false
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

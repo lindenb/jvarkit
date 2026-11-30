@@ -131,7 +131,7 @@ public class CoverageMatrix extends Launcher {
 	@Parameter(names = {"--treshold"}, description = IndexCovUtils.TRESHOLD_OPT_DESC)
 	private double indexCovTreshold = IndexCovUtils.DEFAULT_TRESHOLD;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection= new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection= new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@ParametersDelegate
 	private WritingVariantsDelegate writingVariantsDelegate = new WritingVariantsDelegate();
 

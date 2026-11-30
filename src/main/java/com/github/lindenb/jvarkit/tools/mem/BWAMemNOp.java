@@ -98,7 +98,7 @@ public class BWAMemNOp extends Launcher
 	private boolean print_only_spit_read=false;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	static class CigarEvt
 		{

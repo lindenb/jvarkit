@@ -118,7 +118,7 @@ public class BamRenameChromosomes
 	@Parameter(names={"-o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT)
 	private Path output= null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 	
 	

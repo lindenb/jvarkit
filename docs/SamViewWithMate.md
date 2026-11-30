@@ -36,7 +36,7 @@ Usage: samviewwithmate [options] Files
       \t\n;,]' 
       Default: (unspecified)
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     -st, --streaming

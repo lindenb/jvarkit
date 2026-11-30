@@ -70,7 +70,7 @@ public class BamClipToInsertion
 	@Parameter(names={"-o","--out"},required=false,description=OPT_OUPUT_FILE_OR_STDOUT)
 	private File output=null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private static class Base
 		{

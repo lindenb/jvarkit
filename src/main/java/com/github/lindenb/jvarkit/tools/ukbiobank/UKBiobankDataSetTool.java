@@ -35,7 +35,7 @@ public class UKBiobankDataSetTool extends Launcher {
 	@Parameter(names={"-d","--dataset"},description="Dataset basename", required = true)
 	private String base;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
 	private final List<UKBiobankDataSet.DataDict> predicates = new ArrayList<>();

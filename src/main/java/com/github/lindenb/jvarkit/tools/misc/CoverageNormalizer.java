@@ -49,7 +49,7 @@ public class CoverageNormalizer extends Launcher
 	private int min_coverage=10;
 	
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	
 	private static class FloatCodec extends AbstractDataCodec<Float>

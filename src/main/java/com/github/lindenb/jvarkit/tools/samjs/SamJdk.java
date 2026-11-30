@@ -404,7 +404,7 @@ public class SamJdk
 	@Parameter(names={"-N","--limit"},description="limit to 'N' records (for debugging).")
 	private long LIMIT = -1L ;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@Parameter(names={"-e","--expression"},description="java expression")
 	private String scriptExpr=null;
 	@Parameter(names={"-f","--file"},description="java file. Either option -e or -f is required.")

@@ -118,7 +118,7 @@ public class GridssPostProcessVcf extends OnePassVcfLauncher {
 	@Parameter(names={"-D","--debug-file"},description="Debug File.",hidden=true)
 	private Path debugFile=null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private enum BndType { DNA_OPEN,OPEN_DNA, DNA_CLOSE,CLOSE_DNA};
 	

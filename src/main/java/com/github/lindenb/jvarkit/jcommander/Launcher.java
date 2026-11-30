@@ -42,7 +42,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.zip.Deflater;
 
 import com.beust.jcommander.IStringConverter;
 import com.beust.jcommander.IStringConverterFactory;
@@ -54,28 +53,23 @@ import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.JvarkitException;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.log.Logger;
-import com.github.lindenb.jvarkit.samtools.BAMUtils;
 import com.github.lindenb.jvarkit.util.bio.samfilter.SamRecordFilterFactory;
 import com.github.lindenb.jvarkit.util.vcf.VCFUtils;
 import com.github.lindenb.jvarkit.variant.variantcontext.writer.WritingVariantsDelegate;
 
-import htsjdk.samtools.SAMFileHeader;
-import htsjdk.samtools.SAMFileWriter;
-import htsjdk.samtools.SAMFileWriterFactory;
 import htsjdk.samtools.SAMProgramRecord;
 import htsjdk.samtools.filter.SamRecordFilter;
-import htsjdk.samtools.util.AbstractProgressLogger;
-import htsjdk.samtools.util.FileExtensions;
 import htsjdk.samtools.util.Interval;
 import htsjdk.samtools.util.IntervalTreeMap;
-import htsjdk.samtools.util.ProgressLoggerInterface;
 import htsjdk.samtools.util.StringUtil;
 import htsjdk.variant.variantcontext.writer.VariantContextWriter;
 import htsjdk.variant.vcf.VCFHeader;
 import htsjdk.variant.vcf.VCFIterator;
 
 
-
+/**
+ * Base class for program in jvarkit
+ */
 public class Launcher {
 private static final Logger LOG=Logger.of( Launcher.class);
 public static final String OPT_OUPUT_FILE_OR_STDOUT="Output file. Optional . Default: stdout";
@@ -130,180 +124,7 @@ private List<String> files = new ArrayList<>();
 private String programName="";
 
 
-public class WritingSortingCollection
-	{
-	@Parameter(names={"--maxRecordsInRam"},description="When writing  files that need to be sorted, this will specify the number of records stored in RAM before spilling to disk. Increasing this number reduces the number of file  handles needed to sort a file, and increases the amount of RAM needed")
-	public int maxRecordsInRam=50_000;
-	
-	@Parameter(names={"--tmpDir"},description= "tmp working directory. Default: java.io.tmpDir")
-	private List<File> tmpDirs=new ArrayList<>();
-	
-	
-	public WritingSortingCollection maxRecordsInRam(final int n)
-		{
-		this.maxRecordsInRam = n;
-		return this;
-		}
-	public int getMaxRecordsInRam() { return this.maxRecordsInRam;}
-	public List<File> getTmpDirectories() {
-		final List<File> L= new ArrayList<>(this.tmpDirs);
-		if(L.isEmpty() )
-			{
-			L.add(IOUtils.getDefaultTmpDir());
-			}
-		return L;
-		}
-	/** convert getTmpDirectories to Array of Path */
-	public Path[] getTmpPaths() {
-		return getTmpDirectories().stream().
-				map(F->F.toPath()).
-				toArray((i)->new Path[i]);
-		}
-	/** get One path */
-	public Path getTmpPath() {
-		return getTmpPaths()[0];
-		}
-	}	
 
-public static enum WritingSamReaderType
-	{
-	BAM,SAM,CRAM
-	}
-
-public class WritingBamArgs
-	{
-	private Path referenceFile = null;
-	private ProgressLoggerInterface progressLogger = null;
-	
-	@Parameter(names={"--bamcompression"},description="Compression Level. 0: no compression. 9: max compression;")
-	public int compressionLevel=5;
-	@Parameter(names={"--samoutputformat"},description="Sam output format.")
-	public WritingSamReaderType samoutputformat = WritingSamReaderType.SAM;
-	// no parameter please
-	public boolean write_md5 = false;
-	
-	/** creates a SAMFileWriterFactory */
-	public htsjdk.samtools.SAMFileWriterFactory createSAMFileWriterFactory() {
-		final SAMFileWriterFactory sfw =  new SAMFileWriterFactory();
-		int n= this.compressionLevel;
-		if(n<0) n= Deflater.NO_COMPRESSION;
-		if(n>9) n= Deflater.BEST_COMPRESSION;
-		sfw.setCompressionLevel(n);
-		return sfw;
-		}
-	
-	public WritingBamArgs setProgressLogger(final Logger log) {
-		if(log!=null) {
-			return setProgressLogger(new AbstractProgressLogger(getProgramName(),"Writer",1_000_000)
-				{
-				@Override
-				protected void log(String... message) {
-					log.info(String.join(" ", message));
-					}
-					});
-				}
-		return this;
-		}
-	
-	public WritingBamArgs setWritingMD5(boolean write_md5) {
-		this.write_md5 = write_md5;
-		return this;
-		}
-	public boolean isWritingMD5() {
-		return write_md5;
-		}
-	
-	public WritingBamArgs setProgressLogger(final ProgressLoggerInterface progressLogger) {
-		this.progressLogger = progressLogger;
-		return this;
-	}
-	
-	public WritingBamArgs setSamOutputFormat(WritingSamReaderType samoutputformat) {
-		this.samoutputformat = samoutputformat;
-		return this;
-		}
-	
-	@Deprecated
-	public WritingBamArgs setReferenceFile(final File referenceFile) {
-		this.referenceFile = (referenceFile==null?null:referenceFile.toPath());
-		return this;
-		}
-	
-	public WritingBamArgs setReferencePath(final Path referenceFile) {
-		this.referenceFile = referenceFile;
-		return this;
-		}
-	
-	public WritingBamArgs setCompressionLevel(final int compressionLevel) {
-		this.compressionLevel = compressionLevel;
-		return this;
-		}
-	public WritingBamArgs setBestCompression() {
-		return setCompressionLevel(Deflater.BEST_COMPRESSION);
-		}
-	/** return reference file as java.io.File. default implementation returns null */
-	@Deprecated
-	public File getReferenceFile() {
-		final Path p=getReferencePath();
-		return p==null?null:p.toFile();
-		}
-	/** return reference file as java.nio.Path. default implementation returns null */
-	public Path getReferencePath() {
-		return this.referenceFile;
-		}
-	
-	/** get File extension for creating output file , including the dot */
-	public String getFileExtension() {
-			if(this.samoutputformat==null) return FileExtensions.SAM;
-			switch(this.samoutputformat) {
-				case BAM: return FileExtensions.BAM;// ".bam";
-				case CRAM: return FileExtensions.CRAM;
-				default: return FileExtensions.SAM;
-			}
-		}
-	
-	public SAMFileWriter openSamWriter(final Path outputFileOrNull,SAMFileHeader header,boolean presorted) {
-		final htsjdk.samtools.SAMFileWriterFactory sfw= this.createSAMFileWriterFactory();
-		final SAMFileWriter w;
-		if(outputFileOrNull==null)
-			{
-			if( this.samoutputformat!=null &&
-				this.samoutputformat.equals(WritingSamReaderType.BAM))
-				{
-				w = sfw.makeBAMWriter(header, presorted, stdout());
-				}
-			else if(this.samoutputformat!=null &&
-					this.samoutputformat.equals(WritingSamReaderType.CRAM))
-				{
-				w = sfw.makeCRAMWriter(header,stdout(),getReferencePath());
-				}
-			else if(this.samoutputformat==null || this.samoutputformat.equals(WritingSamReaderType.SAM))
-				{
-				w = sfw.makeSAMWriter(header, presorted, stdout());
-				}
-			else
-				{
-				throw new IllegalStateException("Bad output format "+this.samoutputformat+" expected one of "+Arrays.toString(WritingSamReaderType.values()));
-				}
-			}
-		else if(IOUtils.isDevNull(outputFileOrNull)) {
-			w = BAMUtils.makeNilSAMFileWriter(header);
-			}
-		else
-			{
-			sfw.setCreateMd5File(isWritingMD5());
-			w =  sfw.makeWriter(header, presorted, outputFileOrNull, getReferencePath());
-			}
-		if(this.progressLogger!=null) {
-			w.setProgressLogger(this.progressLogger);
-			}
-		return w;
-		}
-	
-	public SAMFileWriter openSAMFileWriter(File outputFileOrNull,SAMFileHeader header,boolean presorted) {
-		return this.openSamWriter(outputFileOrNull==null?null:outputFileOrNull.toPath(),header,presorted);
-		}
-	}
 
 
 public Launcher()

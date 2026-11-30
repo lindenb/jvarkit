@@ -72,7 +72,7 @@ public class SamJmx extends Launcher
 	@Parameter(names={"-o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT)
 	private File output=null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@Parameter(names={"-p"},required=false,description="Stream identifier")
 	private String projectName=null;
 	

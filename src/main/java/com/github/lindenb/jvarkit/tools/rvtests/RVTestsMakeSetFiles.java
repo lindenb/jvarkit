@@ -64,7 +64,7 @@ public class RVTestsMakeSetFiles extends Launcher {
 	private Path outputDirectory = null;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 
 	

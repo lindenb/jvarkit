@@ -226,7 +226,7 @@ public class VCFCompare extends Launcher
 	@Parameter(names={"-o","--output"},description="Output file. Optional . Default: stdout")
 	private File outputFile = null;
 	@ParametersDelegate
-	WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	private Input inputs[]=new Input[]{null,null};
 	

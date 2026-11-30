@@ -48,7 +48,7 @@ public class ImpactOfDuplicates extends Launcher
 	private File BEDFILE = null;
 
 	@ParametersDelegate
-	private WritingSortingCollection sortingCollectionArgs=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection sortingCollectionArgs=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
     /** sam file dict, to retrieve the sequences names  */

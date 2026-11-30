@@ -138,7 +138,7 @@ public class VCFCompareGT extends Launcher {
 	@Parameter(names={"-nc","--nocall2homref"},description="convert no call to hom-ref")
 	private boolean convertNoCallToHomRef=false;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private class Variant
 		{

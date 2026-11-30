@@ -150,7 +150,7 @@ public class ExpansionHunterMerge extends Launcher {
 	private String call_types_str= "SPANNING,FLANKING,INREPEAT";
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@ParametersDelegate
 	private WritingVariantsDelegate writingVariants = new WritingVariantsDelegate();
 	@ParametersDelegate

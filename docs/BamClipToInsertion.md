@@ -26,7 +26,7 @@ Usage: bamclip2insertion [options] Files
     -o, --out
       Output file. Optional . Default: stdout
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

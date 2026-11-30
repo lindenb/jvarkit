@@ -149,7 +149,7 @@ public class ShiftBam extends Launcher {
 	@Parameter(names={"--stringency"},description="Validation Stringency")
 	private ValidationStringency validationStringency = ValidationStringency.LENIENT;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	
 	private static class TidPos {

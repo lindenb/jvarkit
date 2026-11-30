@@ -123,7 +123,7 @@ public class IndexCovToSV extends Launcher {
 	
 	
 	@ParametersDelegate
-	private WritingSortingCollection sortingDelegate = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection sortingDelegate = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@ParametersDelegate
 	private WritingVariantsDelegate writingDelegate = new WritingVariantsDelegate();
 

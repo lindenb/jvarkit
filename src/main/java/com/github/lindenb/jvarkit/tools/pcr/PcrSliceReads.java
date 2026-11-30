@@ -203,7 +203,7 @@ public class PcrSliceReads extends Launcher
 	@Parameter(names={"-B","--bed"},description="bed file containing non-overlapping PCR fragments. Column name is required.")
 	private Path bedFile=null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	
 	private List<Interval> findIntervals(String chrom,int start,int end)

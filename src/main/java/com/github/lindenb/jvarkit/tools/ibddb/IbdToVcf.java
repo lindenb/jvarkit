@@ -103,7 +103,7 @@ public class IbdToVcf extends Launcher {
 	@Parameter(names={"-P","--fam","--pedigree"},description="Pedigree file. family-id(space)sample-id.",required=true)
 	private Path famPath = null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	private SAMSequenceDictionary dictionary;
 	private final List<Marker> all_markers = new ArrayList<>();

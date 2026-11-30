@@ -52,7 +52,7 @@ Usage: biostar154220 [options] Files
       gtf.gz.Otherwise it could be an empty string (no interval) or a list of 
       plain interval separated by '[ \t\n;,]'
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --validation-stringency

@@ -110,7 +110,7 @@ public class SamAddPI extends Launcher
 	private SamRecordFilter samRecordFilter = SamRecordJEXLFilter.buildDefault();
 	
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	
 	@Override

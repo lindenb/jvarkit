@@ -68,7 +68,7 @@ public class MiniCovPlotter extends Launcher {
 	@Parameter(names= {"--gtf"},description="indexed GTF file to show genes")
 	private String gtfPath=null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	public MiniCovPlotter() {
 		}

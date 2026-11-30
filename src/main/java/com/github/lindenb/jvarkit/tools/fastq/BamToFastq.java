@@ -132,7 +132,7 @@ public class BamToFastq extends MultiBamLauncher
 	private File unpairedFile2 = null;
 
 	@ParametersDelegate
-	private WritingSortingCollection sortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection sortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	@Parameter(names={"-d","--distance"},description="put the reads in memory if they're lying within that distance. " + DistanceParser.OPT_DESCRIPTION,splitter=NoSplitter.class,converter=DistanceParser.StringConverter.class)
 	private int distance = 5_000;

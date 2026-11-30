@@ -116,7 +116,7 @@ private int ploidy=2;
 @ParametersDelegate
 private WritingVariantsDelegate writingVariantsDelegate = new WritingVariantsDelegate();
 @ParametersDelegate
-private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 
 private ReferenceSequenceFile indexedFastaRef=null;

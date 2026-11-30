@@ -46,7 +46,7 @@ Usage: samslop [options] Files
       remove clipped bases
       Default: false
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --validation-stringency

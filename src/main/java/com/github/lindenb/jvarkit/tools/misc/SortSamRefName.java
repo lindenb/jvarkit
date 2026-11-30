@@ -85,7 +85,7 @@ public class SortSamRefName extends OnePassBamLauncher {
 	private static final Logger LOG = Logger.of(SortSamRefName.class);
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private static class RefNameComparator implements
 		Comparator<SAMRecord>

@@ -51,7 +51,7 @@ private static final Logger LOG = Logger.of(OnePassBamLauncher.class);
 @Parameter(names={"-o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT)
 protected Path outputFile=null;
 @ParametersDelegate
-protected WritingBamArgs writingBamArgs = new WritingBamArgs();
+protected com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 @Override
 protected Logger getLogger() {

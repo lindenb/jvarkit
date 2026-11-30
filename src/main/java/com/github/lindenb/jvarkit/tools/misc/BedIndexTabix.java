@@ -95,7 +95,7 @@ public class BedIndexTabix
 	private boolean sort=false;
 	
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private final BedLineCodec bedCodec=new BedLineCodec();
 	

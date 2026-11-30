@@ -126,7 +126,7 @@ public class DownSampleBamToCoverage extends Launcher {
 	@Parameter(names={"--disable-overlap-detection"},description="disable paired read overlap detection")
 	private boolean disable_read_overlap_detection = false;
     @ParametersDelegate
-    private WritingBamArgs writingBam=new WritingBamArgs();
+    private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBam=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
     
     private int nonOverlapingEndExclusive(final SAMRecord rec) {

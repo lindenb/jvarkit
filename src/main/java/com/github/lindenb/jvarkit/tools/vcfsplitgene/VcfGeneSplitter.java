@@ -266,7 +266,7 @@ public class VcfGeneSplitter
 	@Parameter(names={"--disable-hash-directory","--dhd"},description="disable default which is to save each file in a checksum-based directory-a-la-nextflow to avoid a large number of files in the same directory.")
 	private boolean disable_hash_dir = false;
     @ParametersDelegate
-    private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+    private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	
 	

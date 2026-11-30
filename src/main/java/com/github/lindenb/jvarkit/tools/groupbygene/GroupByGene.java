@@ -125,7 +125,7 @@ public class GroupByGene
 	private boolean print_positions=false;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@Parameter(names={"-l","--list"},description= "[20190626]list all available gene extractors", help=true)
 	private boolean list_extractors = false;
 	@Parameter(names={"-e","-E","--extractors"},description=GeneExtractorFactory.OPT_DESC)

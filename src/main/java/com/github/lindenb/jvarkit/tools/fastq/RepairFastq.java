@@ -83,7 +83,7 @@ public class RepairFastq extends Launcher {
 	private boolean create_md5 = false;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private static class OneRead {
 		short side;

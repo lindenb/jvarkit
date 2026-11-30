@@ -185,7 +185,7 @@ public class SamRetrieveSeqAndQual extends Launcher
 	private File fastqRin = null;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private String normalizeFastqName(String s)
 		{

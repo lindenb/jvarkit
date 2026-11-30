@@ -152,7 +152,7 @@ public class SamCustomSortJdk
 	@Parameter(names={"-o","--output"},description=OPT_OUPUT_FILE_OR_STDOUT)
 	private File outputFile = null;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@Parameter(names={"-e","--expression"},description="java expression")
 	private String scriptExpr=null;
 	@Parameter(names={"-f","--file"},description="java file. Either option -e or -f is required.")
@@ -164,7 +164,7 @@ public class SamCustomSortJdk
 	@Parameter(names={"--saveCodeInDir"},description="Save the generated java code in the following directory")
 	private File saveCodeInDir=null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	public static abstract class AbstractSamComparator
 		implements Comparator<SAMRecord>

@@ -79,7 +79,7 @@ public class IBDReformater01 extends Launcher{
 	private Path famFile =null;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	
 public static class BimRecord implements Locatable, Comparable<BimRecord> {

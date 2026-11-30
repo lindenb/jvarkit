@@ -213,7 +213,7 @@ public class VcfLoopOverGenes extends Launcher {
 
 	
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private int ID_GENERATOR=0;
 	private SAMSequenceDictionary dictionary=null;

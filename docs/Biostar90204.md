@@ -42,7 +42,7 @@ Usage: biostar90204 [options] Files
       (prefix) output file prefix.
       Default: _splitbam
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

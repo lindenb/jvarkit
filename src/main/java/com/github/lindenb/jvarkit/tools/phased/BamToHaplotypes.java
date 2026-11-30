@@ -282,7 +282,7 @@ public class BamToHaplotypes extends MultiBamLauncher {
 	@Parameter(names={"--alt"},description="How shall we handle ALT allele that are not in the VCF. skip, warn (skip and warning), error (raise an error), N (replace with 'N')), all: use all alleles.")
 	private AltHandler altHandler = AltHandler.all;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
 	

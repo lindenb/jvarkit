@@ -38,7 +38,7 @@ Usage: bamrenamechr [options] Files
       indexed with samtools faidx and with picard/gatk 
       CreateSequenceDictionary or samtools dict
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

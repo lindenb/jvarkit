@@ -170,7 +170,7 @@ public class RegenieMakeAnnot extends Launcher {
 	@Parameter(names={"--auto"},description="if no mask was found use the ANNOTATION column with score=1 as the mask")
 	private boolean auto_mask = false;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	private final Map<String,Prediction> predictions_hash = new HashMap<>();
 

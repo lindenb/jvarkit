@@ -117,9 +117,9 @@ public class FindNewSpliceSites extends Launcher
 	private boolean do_debug=false;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection= new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection= new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
 	private SAMFileWriter sfw=null;

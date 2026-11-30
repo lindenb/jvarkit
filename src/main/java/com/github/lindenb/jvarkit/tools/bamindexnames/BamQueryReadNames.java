@@ -107,7 +107,7 @@ public class BamQueryReadNames extends BaseBamIndexReadNames
 	private File notFoundFile=null;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private RandomAccessFile raf;
 	private NameIndexDef indexDef;

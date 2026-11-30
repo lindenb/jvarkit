@@ -99,7 +99,7 @@ public class GridssMergeBnd extends Launcher{
 	@ParametersDelegate
 	private WritingVariantsDelegate writingVariantsDelegate = new WritingVariantsDelegate();
 	@ParametersDelegate
-	private WritingSortingCollection sortingDelegate = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection sortingDelegate = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 	private SAMSequenceDictionary theDict = null;
 	

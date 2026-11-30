@@ -17,10 +17,10 @@ import com.github.lindenb.jvarkit.fastq.FastqPairedWriter;
 import com.github.lindenb.jvarkit.fastq.FastqPairedWriterFactory;
 import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.jcommander.Program;
-import com.github.lindenb.jvarkit.jcommander.Launcher.WritingBamArgs;
 import com.github.lindenb.jvarkit.lang.AbstractCharSequence;
 import com.github.lindenb.jvarkit.lang.DelegateCharSequence;
 import com.github.lindenb.jvarkit.log.Logger;
+import com.github.lindenb.jvarkit.samtools.WritingBamArgs;
 import com.github.lindenb.jvarkit.util.picard.GenomicSequence;
 
 import htsjdk.samtools.SAMFileHeader;
@@ -64,7 +64,7 @@ public class Wgsim extends Launcher{
 	final long seed= -1L;
 
 	@ParametersDelegate
-	protected WritingBamArgs writingBamArgs = new WritingBamArgs();
+	protected com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private static abstract class IntervalSeq extends DelegateCharSequence {
 		protected Interval interval;

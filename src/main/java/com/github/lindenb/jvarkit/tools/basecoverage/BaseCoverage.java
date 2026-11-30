@@ -147,7 +147,7 @@ public class BaseCoverage extends AbstractBaseCov
 	private String intervalStr=null;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private static class SampleInfo {
 		String sampleName = null;

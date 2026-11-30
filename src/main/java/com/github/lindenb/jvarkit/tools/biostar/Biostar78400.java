@@ -156,7 +156,7 @@ public class Biostar78400 extends Launcher
 	private String readNameSignatureStr = "([a-zA-Z0-9]+):([0-9]):[0-9]+:[0-9]+:[0-9]+.*";
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	@XmlAccessorType(XmlAccessType.FIELD)
 	public static class ReadGroup

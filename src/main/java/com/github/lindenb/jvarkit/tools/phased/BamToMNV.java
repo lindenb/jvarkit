@@ -214,7 +214,7 @@ public class BamToMNV extends Launcher {
 	private Path pedigreePath = null;
 	
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	
 	final List<VariantContext> all_variants = new ArrayList<>();

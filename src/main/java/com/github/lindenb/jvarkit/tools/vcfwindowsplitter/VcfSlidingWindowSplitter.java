@@ -160,7 +160,7 @@ public class VcfSlidingWindowSplitter
 
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private static class WinAndLine {
 		final SimpleInterval interval;

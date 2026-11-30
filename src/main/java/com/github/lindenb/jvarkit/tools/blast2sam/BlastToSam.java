@@ -278,7 +278,7 @@ public class BlastToSam extends Launcher
 	private String rgGroup = null;
 	
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private String readGroupId=null;
 	private SAMSequenceDictionary dictionary;

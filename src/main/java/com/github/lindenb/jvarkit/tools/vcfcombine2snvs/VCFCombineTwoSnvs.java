@@ -198,7 +198,7 @@ public class VCFCombineTwoSnvs extends OnePassVcfLauncher
 	private Path bedPePath = null;
 
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	/** known Gene collection */
 	private final IntervalTreeMap<List<Transcript>> knownGenes=new IntervalTreeMap<>();

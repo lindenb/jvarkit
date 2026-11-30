@@ -32,7 +32,7 @@ Usage: samrmdupnames [options] Files
       Only report duplicate names in the output bam file
       Default: false
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --validation-stringency

@@ -133,7 +133,7 @@ public class SamJavascript
 	private long LIMIT = -1L ;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 	@Parameter(names={"-e","--expression"},description="javascript expression")
 	private String jsExpression=null;

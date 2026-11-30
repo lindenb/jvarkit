@@ -38,7 +38,7 @@ Usage: biostar139647 [options] Files
       label of the reference, if present in the input alignment. Both 
       Insertion and Deletions variations can be computed. Optional
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

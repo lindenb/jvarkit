@@ -39,7 +39,7 @@ Usage: samaddpi [options] Files
       Overwrite median insert size if it already exists
       Default: false
     --samoutputformat
-      Sam output format.
+      Sam output format
       Default: SAM
       Possible Values: [BAM, SAM, CRAM]
     --version

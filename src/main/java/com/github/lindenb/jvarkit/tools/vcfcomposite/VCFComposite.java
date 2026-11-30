@@ -251,7 +251,7 @@ public class VCFComposite extends Launcher {
 	//@Parameter(names={"-models"},description="List the available models and exits",help=true)
 	//private boolean listModels=false;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@ParametersDelegate
 	private WritingVariantsDelegate writingVariantsDelegate = new WritingVariantsDelegate();
 

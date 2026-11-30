@@ -123,7 +123,7 @@ public class SamViewWithMate
 	@Parameter(names={"--supplementary"},description="Look also in the supplementary data of the SA:Z attribute")
 	private boolean look_in_supplementary = false;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 	
 		

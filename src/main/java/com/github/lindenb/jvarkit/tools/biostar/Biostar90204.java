@@ -107,7 +107,7 @@ public class Biostar90204 extends Launcher
 
 	
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	@Override
 	public int doWork(final List<String> args) {

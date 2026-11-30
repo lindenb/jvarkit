@@ -152,7 +152,7 @@ public class SamFindClippedRegions extends Launcher {
 	@Parameter(names={"--bed","--regions-file"},description="restrict to this bed file. "+BedLineReader.OPT_DESC)
 	private Path bedPath = null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection =new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection =new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 
 

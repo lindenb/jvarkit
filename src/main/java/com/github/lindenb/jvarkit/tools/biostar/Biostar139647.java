@@ -118,7 +118,7 @@ public class Biostar139647 extends Launcher
 	private boolean FULL_ALIGN = false;
 
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 	private static final char CLIPPING=' ';
 	private int align_length=0;

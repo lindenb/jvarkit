@@ -98,7 +98,7 @@ public class SamRemoveDuplicatedNames extends Launcher {
 	protected ValidationStringency validationStringency = ValidationStringency.LENIENT;
 
 	@ParametersDelegate
-	protected WritingBamArgs writingBamArgs = new WritingBamArgs();
+	protected com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	@Parameter(names={"--report"},description="Only report duplicate names in the output bam file")
 	private boolean report_duplicate_names = false;
 	

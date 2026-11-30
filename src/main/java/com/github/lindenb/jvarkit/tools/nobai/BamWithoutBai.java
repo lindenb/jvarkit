@@ -176,7 +176,7 @@ public class BamWithoutBai extends Launcher{
 	@Parameter(names={"--debug"},description="Enable debugging information.")
 	private boolean do_debug = false;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs = new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs = new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 
 	
 	private CloseableHttpClient httpClient = null;

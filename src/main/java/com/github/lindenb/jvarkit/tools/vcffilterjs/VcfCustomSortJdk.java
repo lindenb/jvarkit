@@ -167,7 +167,7 @@ public class VcfCustomSortJdk extends OnePassVcfLauncher {
 
 	
     @ParametersDelegate
-    private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+    private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 			
 	

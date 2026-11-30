@@ -148,7 +148,7 @@ public class Biostar404363 extends Launcher {
 	@Parameter(names= {"--ignore-clip"},description="Ignore clipped section of the reads.")
 	private boolean ignore_clip = false;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs();
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs();
 	
 	private static class PosToChange extends SimplePosition {
 		byte base = 'N';

@@ -133,7 +133,7 @@ public class FastqShuffle extends Launcher
 	private long seed = -1L;
 	
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private Random random = null;
 	

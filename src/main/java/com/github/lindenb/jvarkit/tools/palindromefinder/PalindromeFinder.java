@@ -92,7 +92,7 @@ private double min_gc=0.0;
 @Parameter(names={"-G"},description="max GC%." + FractionConverter.OPT_DESC ,splitter = NoSplitter.class,converter = FractionConverter.class)
 private double max_gc=1.0;
 @ParametersDelegate
-private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 
 private static final char EOF='\0';
 private List<FastaSequence> current_genome = Collections.emptyList();

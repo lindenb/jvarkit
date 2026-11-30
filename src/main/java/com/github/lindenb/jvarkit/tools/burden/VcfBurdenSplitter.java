@@ -143,7 +143,7 @@ public class VcfBurdenSplitter
 	@Parameter(names={"-all_filtered","--all_filtered"},description="If defined, the group where ALL the variants are FILTERED will be saved here.")
 	private File allFilteredFileOut = null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	//public for knime
 	public static final String VCF_HEADER_SPLITKEY="VCFBurdenSplitName";

@@ -80,7 +80,7 @@ public class SortVcfOnRef2 extends OnePassVcfLauncher
 	@Parameter(names={"-R","--reference"},description=INDEXED_FASTA_REFERENCE_DESCRIPTION)
 	private Path refdict = null;
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection=new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection=new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
    @Override
    protected int doVcfToVcf(final String inputName, final VCFIterator iterin, final VariantContextWriter w) {

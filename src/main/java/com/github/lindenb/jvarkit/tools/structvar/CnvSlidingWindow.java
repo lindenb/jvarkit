@@ -124,7 +124,7 @@ public class CnvSlidingWindow extends Launcher {
 	@Parameter(names={"--min-depth"},description="min depth",hidden=true)
 	private int min_depth=20;
 	@ParametersDelegate
-	private WritingSortingCollection sorting = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection sorting = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	@ParametersDelegate
 	private WritingVariantsDelegate writingVariantsDelegate = new WritingVariantsDelegate();
 	

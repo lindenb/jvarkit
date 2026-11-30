@@ -60,7 +60,7 @@ public abstract class AbstractVCFCompareBase extends Launcher
 	protected File outputFile = null;
 
 	@ParametersDelegate
-	protected WritingSortingCollection sortingCollectionArgs= new WritingSortingCollection(); 
+	protected com.github.lindenb.jvarkit.samtools.WritingSortingCollection sortingCollectionArgs= new com.github.lindenb.jvarkit.samtools.WritingSortingCollection(); 
 
 	/** input files */
 	protected List<Input> inputs=new ArrayList<Input>();

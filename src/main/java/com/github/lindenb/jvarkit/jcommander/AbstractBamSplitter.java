@@ -19,11 +19,11 @@ import com.beust.jcommander.Parameter;
 import com.beust.jcommander.ParametersDelegate;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.io.NullOuputStream;
-import com.github.lindenb.jvarkit.jcommander.Launcher.WritingBamArgs;
-import com.github.lindenb.jvarkit.jcommander.Launcher.WritingSamReaderType;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.log.Logger;
 import com.github.lindenb.jvarkit.samtools.BAMUtils;
+import com.github.lindenb.jvarkit.samtools.WritingBamArgs;
+import com.github.lindenb.jvarkit.samtools.WritingSamReaderType;
 import com.github.lindenb.jvarkit.util.JVarkitVersion;
 
 import htsjdk.samtools.SAMFileHeader;
@@ -46,7 +46,7 @@ public abstract class AbstractBamSplitter<T> extends MultiBamLauncher {
 	@Parameter(names= {"--force"},description="overwrite existing files")
 	private boolean force_overwrite = false;
 	@ParametersDelegate
-	private WritingBamArgs writingBamArgs=new WritingBamArgs().setSamOutputFormat(WritingSamReaderType.BAM);
+	private com.github.lindenb.jvarkit.samtools.WritingBamArgs writingBamArgs=new com.github.lindenb.jvarkit.samtools.WritingBamArgs().setSamOutputFormat(WritingSamReaderType.BAM);
 	
 	private static class SAMCount {
 		final SAMFileWriter sfw;

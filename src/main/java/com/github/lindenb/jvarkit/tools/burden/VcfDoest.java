@@ -95,7 +95,7 @@ public class VcfDoest
 	@Parameter(names={"-f","--function"},description="User defined R function to be called after each VCF")
 	private String userDefinedFunName = "";
 	@ParametersDelegate
-	private WritingSortingCollection writingSortingCollection = new WritingSortingCollection();
+	private com.github.lindenb.jvarkit.samtools.WritingSortingCollection writingSortingCollection = new com.github.lindenb.jvarkit.samtools.WritingSortingCollection();
 	
 	private UcscTranscriptReader knownGenesTabix=null;
 	
