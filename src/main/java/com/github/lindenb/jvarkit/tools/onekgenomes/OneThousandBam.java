@@ -35,17 +35,20 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.Vector;
 
 import com.beust.jcommander.Parameter;
 import com.github.lindenb.jvarkit.bed.BedLine;
 import com.github.lindenb.jvarkit.bed.BedLineCodec;
+import com.github.lindenb.jvarkit.bed.BedLineReader;
+import com.github.lindenb.jvarkit.bio.SequenceDictionaryUtils;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.jcommander.Program;
 import com.github.lindenb.jvarkit.lang.JvarkitException;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.log.Logger;
+import com.github.lindenb.jvarkit.samtools.BAMUtils;
 import com.github.lindenb.jvarkit.util.bio.fasta.ContigNameConverter;
 
 import htsjdk.samtools.QueryInterval;
@@ -86,7 +89,8 @@ END_DOC
 @Program(name="onethousandbams",
 description="Scan BAMs from 1000G. Remote fail safe (I hope)",
 keywords={"sam","bam","1000genomes"},
-creationDate="2019-01-29",
+creationDate="20190129",
+modificationDate = "20261127",
 generate_doc=false
 )
 public class OneThousandBam extends Launcher{
@@ -103,12 +107,18 @@ public class OneThousandBam extends Launcher{
 	private boolean deleteBaiFilesOnExit = false;
 	@Parameter(names={"--cache-and-exit"},description="Exit with success once the bai have been downloaded in the cache. (for workflow managers working in parallel)")
 	private boolean exitAfterBaiDownload = false;
+	@Parameter(names={"-R","--reference"},description=INDEXED_FASTA_REFERENCE_DESCRIPTION)
+	private List<String> references=new ArrayList<String>();
+	@Parameter(names={"--continue"},description="skip I/O errors")
+	private boolean skip_io_errors_flags=false;
 
 	private class Sample1KG
 		{
 		final String url;
 		String sampleName=null;
+		boolean error_flag=false;
 		SAMReadGroupRecord readGroupRecord = null;
+		
 		Sample1KG(final String url) {
 			this.url = url;
 			if(!IOUtil.isUrl(url)) throw new IllegalArgumentException("Not a url : "+url);
@@ -122,33 +132,7 @@ public class OneThousandBam extends Launcher{
 			return baiCacheDir.resolve(StringUtils.md5(this.url)+".bai");
 			}
 		
-		private void downloadBaiToCache() {
-			final Path baiCached = getBaiCached();
-			if(Files.exists(baiCached)) {
-				return;
-				}
-			final int max_try = 10;
-			for(int i=0;i<max_try;i++) {
-				LOG.info("download "+this.url+".bai try : "+(i+1)+"/"+max_try);
-				try(final InputStream in= getBaiUrl().openStream()) {
-					IOUtils.copyTo(in,baiCached);
-
-					if(deleteBaiFilesOnExit) {
-						Runtime.getRuntime().addShutdownHook(new Thread() {
-							  public void run() {
-							    try { Files.delete(baiCached);} catch(Exception err) {}
-							  }
-							});
-						}
-					return;
-					}
-				catch(final IOException err) {
-					LOG.error(err);
-					IOUtil.deletePaths(baiCached);
-					}
-				}
-			throw new RuntimeIOException("Cannot download "+this.url+".bai");
-			}
+		
 		SamReader open() throws IOException {
 			final URL bamUrl = IOUtils.toURL(this.url);
 			final SamInputResource sir = SamInputResource.of(bamUrl);
@@ -161,14 +145,53 @@ public class OneThousandBam extends Launcher{
 		} 
 	
 	private final List<Sample1KG>  samples=  new ArrayList<>();
-	private SAMSequenceDictionary dict=null;
 	private final SamReaderFactory samReaderFactory = super.createSamReaderFactory();
+	private final List<Path> baiFilesToDelete = new Vector<>();
+	
+	private void downloadBaiToCache(final Sample1KG target) {
+		final Path baiCached = target.getBaiCached();
+		if(Files.exists(baiCached)) {
+			return;
+			}
+		final int max_try = 10;
+		for(int i=0;i<max_try;i++) {
+			LOG.info("download "+target.url+".bai try : "+(i+1)+"/"+max_try);
+			try(final InputStream in= target.getBaiUrl().openStream()) {
+				
+				IOUtils.copyTo(in,baiCached);
+
+				if(deleteBaiFilesOnExit) {
+					this.baiFilesToDelete.add(baiCached);
+					}
+				return;
+				}
+			catch(final IOException err) {
+				LOG.error(err);
+				IOUtil.deletePaths(baiCached);
+				}
+			}
+		if(this.skip_io_errors_flags) {
+			target.error_flag=true;
+			LOG.error("cannot download "+target.url);
+			}
+		else
+			{
+			throw new RuntimeIOException("Cannot download "+target.url+".bai");
+			}
+		}
+	
 	@Override
 	public int doWork(final List<String> args) {
 		SAMFileWriter sfw = null;
 		QueryInterval queryIntervalArray[]=null;
 		try
 			{
+			final List<Path> references = IOUtils.unrollPaths(this.references);
+			if(references.isEmpty()) {
+				LOG.error("no REF was found");
+				return -1;
+				}
+			
 			if(this.bedFile==null && !this.exitAfterBaiDownload) {
 				LOG.error("bed file is missing");
 				return -1;
@@ -194,62 +217,88 @@ public class OneThousandBam extends Launcher{
 			if(this.samples.isEmpty()) {
 				LOG.error("no sample defined");
 				return -1;
-			}
+				}
+			
+			if(deleteBaiFilesOnExit) {
+				Runtime.getRuntime().addShutdownHook(new Thread() {
+					  public void run() {
+						  for(Path baiCached: baiFilesToDelete) {
+							  	LOG.debug("Deleting cached file "+baiCached);
+							  	try { Files.delete(baiCached);} catch(Exception err) {}
+						  }
+					  }
+					});
+				}
 			
 			for(int x=0;x<this.samples.size();x++) {
 				LOG.debug("bai "+(x+1)+"/"+this.samples.size());
-				this.samples.get(x).downloadBaiToCache(); 
+				downloadBaiToCache(this.samples.get(x)); 
 				}
+			this.samples.removeIf(T->T.error_flag);
 
 			if(this.exitAfterBaiDownload) {
-				LOG.info("Bai downloaded");				
+				LOG.info("Bai downloaded N="+this.samples);				
 				return 0;
 				}
+			
 			for(final Sample1KG sample: this.samples) {
 				LOG.debug("get sam file header for "+sample.url);
 				try (final SamReader sr=sample.open()) {
 					final SAMFileHeader header = sr.getFileHeader();
 					if(!header.getSortOrder().equals(SAMFileHeader.SortOrder.coordinate)) {
-						throw new RuntimeIOException(sample.url+" is not sorted");
-						}
-					sample.sampleName = header.getReadGroups().stream().
-							map(RG->RG.getSample()).
-							filter(S->!StringUtils.isBlank(S)).
-							findFirst().
-							orElseThrow(()->new IllegalArgumentException("Cannot find sample in "+sample.url));
-					final SAMSequenceDictionary dict = header.getSequenceDictionary();
-					if(this.dict==null) {
-						LOG.debug("read bed file "+this.bedFile);
-						final List<QueryInterval> queryIntervals= new ArrayList<>();
-						this.dict = dict;
-						//load bed here
-						ContigNameConverter ctgConverter = ContigNameConverter.fromOneDictionary(this.dict);
-						final BedLineCodec codec = new BedLineCodec();
-						BufferedReader br = IOUtils.openPathForBufferedReading(this.bedFile);
-						String line;
-						while((line=br.readLine())!=null) {
-							final BedLine bed = codec.decode(line);
-							if(bed==null) continue;
-							String newCtg=ctgConverter.apply(bed.getContig());
-							if(StringUtils.isBlank(newCtg)) {
-								throw new JvarkitException.ContigNotFoundInDictionary(bed.getContig(), this.dict);
-								}
-							final int tid = this.dict.getSequenceIndex(newCtg);
-							final QueryInterval queryInterval = new QueryInterval(tid, bed.getStart(), bed.getEnd());
-							queryIntervals.add(queryInterval);
+						final String msg = sample.url+" is not sorted on coordinate";
+						if(this.skip_io_errors_flags) {
+							sample.error_flag=true;
+							LOG.warn(msg);
+							continue;
 							}
-						br.close();
-						queryIntervalArray = QueryInterval.optimizeIntervals(queryIntervals.toArray(new QueryInterval[queryIntervals.size()]));
+						else
+							{
+							throw new RuntimeIOException(msg);
+							}
 						}
-					else if(!SequenceUtil.areSequenceDictionariesEqual(dict, this.dict)) {
-						throw new JvarkitException.DictionariesAreNotTheSame(dict, this.dict);
+					
+					final SAMSequenceDictionary dict = header.getSequenceDictionary();
+					if(dict==null) {
+						final String msg = sample.url+" contains no dictionary";
+						if(this.skip_io_errors_flags) {
+							sample.error_flag=true;
+							LOG.warn(msg);
+							continue;
+							}
+						else
+							{
+							throw new RuntimeIOException(msg);
+							}
 						}
+					
+					
+					
+					sample.sampleName = BAMUtils.getSampleName(header,StringUtils.md5(sample.url));
+					
+					
+					
+					LOG.debug("read bed file "+this.bedFile);
+					final List<QueryInterval> queryIntervals= new ArrayList<>();
+					//load bed here
+					ContigNameConverter ctgConverter = ContigNameConverter.fromOneDictionary(dict);
+					try(BedLineReader blr = BedLineReader.openPath(this.bedFile)) {
+						blr.setContigNameConverter(dict);
+						while(blr.hasNext()) {
+						final BedLine bed = blr.next();
+						final int tid = this.dict.getSequenceIndex(newCtg);
+						final QueryInterval queryInterval = new QueryInterval(tid, bed.getStart(), bed.getEnd());
+						queryIntervals.add(queryInterval);
+						}
+					queryIntervalArray = QueryInterval.optimizeIntervals(queryIntervals.toArray(new QueryInterval[queryIntervals.size()]));
+					
+					
 					}
 				}
 			if(queryIntervalArray==null || queryIntervalArray.length==0) {
 				LOG.error("no query interval defined");
 				return -1;
-			}
+				}
 			
 			final SAMRecordComparator samRecordComparator = new SAMRecordCoordinateComparator();
 			

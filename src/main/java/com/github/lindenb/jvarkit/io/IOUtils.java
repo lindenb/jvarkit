@@ -207,18 +207,18 @@ public class IOUtils {
 	/** copy input stream to path, no gzip detection is performed */
 	public static void copyTo(final InputStream in,final Path path) throws IOException
 		{
-		final OutputStream fous= Files.newOutputStream(path);
-		copyTo(in,fous);
-		fous.flush();
-		fous.close();
+		try(final OutputStream fous= Files.newOutputStream(path)) {
+			copyTo(in,fous);
+			fous.flush();
+			}
 		}
 	/** copy reader  to path, no gzip detection is performed */
 	public static void copyTo(final Reader in,final Path path) throws IOException
 		{
-		final Writer fous= Files.newBufferedWriter(path);
-		copyTo(in,fous);
-		fous.flush();
-		fous.close();
+		try(final Writer fous= Files.newBufferedWriter(path)) {
+			copyTo(in,fous);
+			fous.flush();
+			}
 		}
 	
 	/** copy reader  to file, no gzip detection is performed */

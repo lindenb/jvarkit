@@ -179,6 +179,8 @@ public class WritingBamArgs
 	public int compressionLevel=5;
 	@Parameter(names={"--samoutputformat"},description="Sam output format.")
 	public WritingSamReaderType samoutputformat = WritingSamReaderType.SAM;
+	// no parameter please
+	public boolean write_md5 = false;
 	
 	/** creates a SAMFileWriterFactory */
 	public htsjdk.samtools.SAMFileWriterFactory createSAMFileWriterFactory() {
@@ -201,6 +203,14 @@ public class WritingBamArgs
 					});
 				}
 		return this;
+		}
+	
+	public WritingBamArgs setWritingMD5(boolean write_md5) {
+		this.write_md5 = write_md5;
+		return this;
+		}
+	public boolean isWritingMD5() {
+		return write_md5;
 		}
 	
 	public WritingBamArgs setProgressLogger(final ProgressLoggerInterface progressLogger) {
@@ -281,6 +291,7 @@ public class WritingBamArgs
 			}
 		else
 			{
+			sfw.setCreateMd5File(isWritingMD5());
 			w =  sfw.makeWriter(header, presorted, outputFileOrNull, getReferencePath());
 			}
 		if(this.progressLogger!=null) {

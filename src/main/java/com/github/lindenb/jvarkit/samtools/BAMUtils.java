@@ -26,14 +26,15 @@ package com.github.lindenb.jvarkit.samtools;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.github.lindenb.jvarkit.fastq.FastqUtils;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.locatable.SimpleInterval;
+import com.github.lindenb.jvarkit.samtools.util.LocatableUtils;
 
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMFileWriter;
@@ -119,6 +120,28 @@ public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
     return rec;
 	}
 
+/** split uri using '##idx##' as a delimiter. returned array has length=2. First item is the bam and is never null
+ * second item is the bai or a null string
+ * @param uri
+ * @return
+ */
+private static String[] splitSamtoolsIdxDelim(final String uri) {
+	if(StringUtils.isBlank(uri)) throw new IllegalArgumentException("splitSamtoolsIdxDelim: empty string");
+	final int idx = uri.indexOf(HTS_IDX_DELIM);
+	if(idx==0) {
+		throw new IllegalArgumentException("string starts with "+HTS_IDX_DELIM+" "+uri);
+		}
+	else if(idx==-1) {
+		return new String[] {uri,null};
+		}
+	else
+		{
+		final String l= uri.substring(0,idx);
+		final String r = uri.substring(idx+HTS_IDX_DELIM.length());
+		return new String[] {l,r.isEmpty()?null:r};
+		}
+	}
+
 /**
  * Open SamInputResource from string, handle htslib's ##idx##
  * special string "-" open standard input
@@ -126,24 +149,18 @@ public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
 public static SamInputResource newSamInputResource(final String uri) {
 	if(StringUtils.isBlank(uri)) throw new IllegalArgumentException("newSamInputResource: empty string");
 	if(uri.equals("-")) return SamInputResource.of(System.in);
-	final int idx = uri.indexOf(HTS_IDX_DELIM);
-	if(idx==-1) {
-		return SamInputResource.of(uri);
-		}
-	else
-		{
-		final String l= uri.substring(0,idx);
-		final String r = uri.substring(idx+HTS_IDX_DELIM.length());
-		final SamInputResource si = SamInputResource.of(l);
-		if(IOUtil.isUrl(r)) {
-			si.index(IOUtils.toURL(r));
+	final String[] tokens = splitSamtoolsIdxDelim(uri);
+	final SamInputResource si = SamInputResource.of(tokens[0]);
+	if(!StringUtils.isBlank(tokens[1])) {
+		if(IOUtil.isUrl(tokens[1])) {
+			si.index(IOUtils.toURL(tokens[1]));
 			}
 		else
 			{
-			si.index(Paths.get(r));
+			si.index(Paths.get(tokens[1]));
 			}
-		return si;
 		}
+	return si;
 	}
 
 /** return true if these are a read and his mate */
@@ -186,7 +203,7 @@ public static SAMFileWriter makeNilSAMFileWriter(final SAMFileHeader h) {
 	return new NilSAMFileWriter(h);
 	}
 
-/** convert SAMRecord to fastq */
+/** convert SAMRecord to fastq, reverse sequence if needed */
 public static FastqRecord samToFastq(final SAMRecord rec) {
 	String readString = SAMRecord.NULL_SEQUENCE==rec.getReadBases()?"":rec.getReadString();
 	String baseQualities = SAMRecord.NULL_QUALS==rec.getBaseQualities()?
@@ -194,7 +211,7 @@ public static FastqRecord samToFastq(final SAMRecord rec) {
 			rec.getBaseQualityString();
 
 	
-	if(rec.getReadNegativeStrandFlag()) {
+	if(!rec.getReadUnmappedFlag() && rec.getReadNegativeStrandFlag()) {
 		readString = SequenceUtil.reverseComplement(readString);
 		baseQualities = StringUtil.reverseString(baseQualities);
 		}
@@ -205,5 +222,90 @@ public static FastqRecord samToFastq(final SAMRecord rec) {
 			baseQualities
 			);
 	}
+/** if read overlap it's mate */
+public static int getNonOverlapingEndExclusive(final SAMRecord rec) {
+	if(rec.getReadUnmappedFlag()) {
+		throw new IllegalStateException("read is unmapped");
+		}
+	final int end = rec.getAlignmentEnd();
+	if(!rec.getReadPairedFlag()) return end + 1; //exclusive
+	if(rec.getMateUnmappedFlag()) return end + 1 ; // exclusive
+	if(!rec.getReferenceIndex().equals(rec.getMateReferenceIndex())) return end + 1 ; //exclusive
+	final int mate_start = rec.getMateAlignmentStart();
+	if( mate_start < rec.getAlignmentStart()) return end + 1 ;//mate is before, ignore, this is the mate that will be clipped not the current read
+	if( mate_start > end) return end+1;// mate is after
+	// same start end
+	//TODO mate_start== rec.getAlignmentStart()
+	return mate_start;
+	}
 
+/** create a new SAMRecord with only name/seq/qual , set flags:paired/1/2/failqual/dup/suppl/second */
+public static SAMRecord createUnmappedRead(final SAMRecord rec) {
+	final SAMRecord cp = new SAMRecord(Objects.requireNonNull(rec.getHeader(),"header must be associated"));
+	
+	cp.setReadName(rec.getReadName());
+	
+	if(rec.getReadPairedFlag()) {
+		cp.setReadPairedFlag(true);
+		cp.setFirstOfPairFlag(rec.getFirstOfPairFlag());
+		cp.setSecondOfPairFlag(rec.getSecondOfPairFlag());
+		}
+	
+	if(!rec.getReadUnmappedFlag() && rec.getReadNegativeStrandFlag()) {
+		if(rec.getReadBases()==SAMRecord.NULL_SEQUENCE)
+			{
+			cp.setReadBases(SAMRecord.NULL_SEQUENCE);
+			}
+		else
+			{
+			cp.setReadString(SequenceUtil.reverseComplement(rec.getReadString()));
+			}
+		if(rec.getBaseQualities()==SAMRecord.NULL_QUALS)
+			{
+			cp.setBaseQualities(SAMRecord.NULL_QUALS);
+			}
+		else
+			{
+			cp.setBaseQualityString( StringUtil.reverseString(rec.getBaseQualityString()));
+			}
+		}
+	else
+		{
+		cp.setReadBases(rec.getReadBases());
+		cp.setBaseQualities(rec.getBaseQualities());
+		}
+	SAMUtils.makeReadUnmapped(cp);
+	cp.setSecondaryAlignment(rec.isSecondaryAlignment());
+    cp.setSupplementaryAlignmentFlag(rec.getSupplementaryAlignmentFlag());
+    cp.setReadFailsVendorQualityCheckFlag(rec.getReadFailsVendorQualityCheckFlag());
+	return cp;
+	}	
+
+
+public static String toString(final SAMRecord rec) {
+	final StringBuilder sb=new StringBuilder(rec.getReadName());
+	if(!rec.getReadUnmappedFlag()) {
+		sb.append(" ").append(LocatableUtils.toNiceString(rec)).append(rec.getReadNegativeStrandFlag()?"(-)":"(+)");
+		if(rec.getReadPairedFlag()) {
+			if(rec.getFirstOfPairFlag()) sb.append(":1/2");
+			if(rec.getSecondOfPairFlag()) sb.append(":2/2");
+			
+		}
+		
+		
+		sb.append(":").append(rec.getFlags());
+		sb.append(":").append(rec.getCigarString());
+		
+		if(rec.getReadPairedFlag()) {
+			if(rec.getMateUnmappedFlag()) {
+				sb.append("-> unmapped");
+				}
+			else
+				{
+				sb.append("-> ").append(LocatableUtils.toNiceString(getMateInterval(rec))).append(rec.getMateNegativeStrandFlag()?"(-)":"(+)");;
+				}
+			}
+		}
+	return sb.toString();
+	}
 }

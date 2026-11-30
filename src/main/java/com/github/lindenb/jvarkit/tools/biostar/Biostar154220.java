@@ -93,6 +93,10 @@ $ samtools mpileup output.bam  | cut -f 4 | sort | uniq -c
   * Xavier Zair, Andreas Wilm, Miles C Benton et al. Sub-consensus haploid variant calling in Long-read sequencing technology, 03 June 2025, PREPRINT (Version 1) available at Research Square [https://doi.org/10.21203/rs.3.rs-6226988/v1]
   * Bjornson S, Bringloe T, Uthanumallian K  Stepwise evolutionary transitions in Cladophorales plastid genomes reveal origins of hairpin chromosomes Current Biology, 2026; 0
 
+## See Also
+
+   * [[DownSampleBamToCoverage]]
+
 END_DOC
 
 */

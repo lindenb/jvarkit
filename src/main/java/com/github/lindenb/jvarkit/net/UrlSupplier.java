@@ -459,6 +459,14 @@ private void _variant(final VariantContext ctx,final Set<LabelledUrl> urls) {
 			}
 		}
 
+	// Banco French catalog of CNVs
+	if(isGrch38() && !StringUtils.isBlank(ensemblCtg) && !StringUtils.isBlank(ctx.getAttributeAsString(VCFConstants.SVTYPE, ""))) {
+		urls.add(new LabelledUrlImpl("Bancco",
+				variantid+"/"+ctx.getAttributeAsString(VCFConstants.SVTYPE, ""),
+				"https://bancco.fr/cnv-igv-woc?cgdSelect=&cnv="+ StringUtils.escapeHttp(ensemblCtg) +"%3A"+ctx.getStart()+"-"+ctx.getEnd()+"&genome=hg38&hpoSelect="
+				));
+		}
+
 	
 	
 	if(AcidNucleics.isATGC(ctx.getReference()) && (isGrch37() || isGrch38())) {
@@ -563,7 +571,7 @@ private void _interval(final Locatable loc,final Set<LabelledUrl> urls) {
 	
 	final String ucscCtg =  toUcsc.apply(loc.getContig());
 	
-	if(isGrch38() && ! StringUtils.isBlank(ucscCtg)) {
+	if(isGrch38() && !StringUtils.isBlank(ucscCtg)) {
 		urls.add(new LabelledUrlImpl("Region ResearchAllOfUs",locid,"https://databrowser.researchallofus.org/genomic-variants/"+
 			StringUtils.escapeHttp(ucscCtg) + ":" + xstart1 +"-"+ xend1
 			));
@@ -574,7 +582,7 @@ private void _interval(final Locatable loc,final Set<LabelledUrl> urls) {
 				StringUtils.escapeHttp(ucscCtg) + "-" + xstart1 +"-"+ xend1+"/ccres"
 				));
 		}
-
+	
 	
 	if(isGrch37() && ! StringUtils.isBlank(ucscCtg)) {		
 		if(loc.getLengthOnReference()>1) {

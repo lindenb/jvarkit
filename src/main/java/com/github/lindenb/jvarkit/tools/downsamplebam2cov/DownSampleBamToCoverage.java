@@ -25,7 +25,6 @@ SOFTWARE.
 package com.github.lindenb.jvarkit.tools.downsamplebam2cov;
 
 import java.io.File;
-import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -38,6 +37,7 @@ import com.beust.jcommander.ParametersDelegate;
 import com.github.lindenb.jvarkit.bio.SequenceDictionaryUtils;
 import com.github.lindenb.jvarkit.fastq.FastqPairedWriter;
 import com.github.lindenb.jvarkit.fastq.FastqPairedWriterFactory;
+import com.github.lindenb.jvarkit.fastq.FastqUtils;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.iterator.EqualIterator;
 import com.github.lindenb.jvarkit.iterator.FilterIterator;
@@ -45,12 +45,11 @@ import com.github.lindenb.jvarkit.jcommander.Launcher;
 import com.github.lindenb.jvarkit.jcommander.Program;
 import com.github.lindenb.jvarkit.log.Logger;
 import com.github.lindenb.jvarkit.math.DiscreteMedian;
+import com.github.lindenb.jvarkit.math.MinMaxInteger;
 import com.github.lindenb.jvarkit.samtools.BAMUtils;
 import com.github.lindenb.jvarkit.util.JVarkitVersion;
 
-import htsjdk.samtools.Cigar;
-import htsjdk.samtools.CigarElement;
-import htsjdk.samtools.CigarOperator;
+import htsjdk.samtools.AlignmentBlock;
 import htsjdk.samtools.SAMFileHeader;
 import htsjdk.samtools.SAMFileWriter;
 import htsjdk.samtools.SAMProgramRecord;
@@ -63,6 +62,7 @@ import htsjdk.samtools.SamReaderFactory;
 import htsjdk.samtools.fastq.BasicFastqWriter;
 import htsjdk.samtools.fastq.FastqWriter;
 import htsjdk.samtools.util.CloseableIterator;
+import htsjdk.samtools.util.CoordMath;
 
 /**
  BEGIN_DOC
@@ -75,24 +75,29 @@ import htsjdk.samtools.util.CloseableIterator;
  ```
 
   
+ # See also
+ 
+   * [[Biostar154220]]
+  
  END_DOC
  */
 
 @Program(name="downsamplebam2cov",
-description="Downsample a bam to a given coverage",
+description="Downsample/CAP a bam to a given coverage",
 keywords={"sam","bam"},
 modificationDate="20261126",
-creationDate="20261126"
+creationDate="20261128",
+jvarkit_amalgamion = true
 )
 public class DownSampleBamToCoverage extends Launcher {
 	private static final Logger LOG = Logger.of(DownSampleBamToCoverage.class);
-	@Parameter(names={"-R","--ref"},description=INDEXED_FASTA_REFERENCE_DESCRIPTION,required = true)
+	@Parameter(names={"-R","--ref"},description=CRAM_INDEXED_REFENCE,required = false)
 	private Path fasta = null;
 	@Parameter(names={"--contig-regex"},description="Export only reads mapped on the chromosomes matching that regular expression.")
 	private String contigRegex = "(chr)?[0-9]+";
-	@Parameter(names={"-c","--coverage"},description="Max coverage")
+	@Parameter(names={"-n","-c","--coverage"},description="Max coverage")
 	private int expect_coverage_int = 1;
-	@Parameter(names={"--o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT+". The special path '"+IOUtils.DEV_NULL+"' disable the sam writing")
+	@Parameter(names={"-o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT+". The special path '"+IOUtils.DEV_NULL+"' disable the sam writing")
 	private Path output = null;
 	@Parameter(names={"--write-depths"},description="write bed with mean and median depths to that file")
 	private Path outputBed=null;
@@ -100,62 +105,87 @@ public class DownSampleBamToCoverage extends Launcher {
 	private boolean paired_only_flag = false;
 	@Parameter(names={"--keep-duplicates"},description="keep reads with duplicate flags")
 	private boolean keep_duplicates = false;
+	@Parameter(names={"--keep-orphan"},description="keep reads where mate was lost")
+	private boolean keep_orphan_flag = false;
 	@Parameter(names={"--keep-failing_quality"},description="keep reads failing vendor quality")
 	private boolean keep_fails_vendor_quality_flag = false;
 	@Parameter(names={"--remove-discordants"},description="remove paired reads mapping on different chromosomes")
-	private boolean remove_discordant_flag = false;
-	@Parameter(names={"--mapq"},description="min mapping quality")
+	private boolean remove_discordant_chromosome_flag = false;
+	@Parameter(names={"-Q","--mapq"},description="min mapping quality")
 	private int min_mapping_quality= 0;
 	@Parameter(names={"-R1","--R1"},description="save reads R1 to fastq file. Disabled by default. Use a filename or, '-' or 'stdout'" )
 	private String outputFastqR1 = null;
-	@Parameter(names={"-R2","--R2"},description="save reads R2 to fastq file. if undefined but R1 define, reads will be saved as interleaved. . Disabled by default.")
+	@Parameter(names={"-R2","--R2"},description="save reads R2 to fastq file. if undefined but if R1 is defined, reads will be saved as interleaved. . Disabled by default.")
 	private String outputFastqR2 = null;
 	@Parameter(names={"-R0","--R0"},description="save other reads to fastq file. Disabled by default. Use a filename or, '-' or 'stdout'.")
 	private String outputFastqR0 = null;
+	@Parameter(names={"--ubam","--ucram","--make-unmapped"},description="Make the reads unmapped.")
+	private boolean make_unmapped = false;
+	@Parameter(names={"--debug"},description="debug",hidden = true)
+	private boolean debug_flag = false;
+	@Parameter(names={"--disable-overlap-detection"},description="disable paired read overlap detection")
+	private boolean disable_read_overlap_detection = false;
     @ParametersDelegate
     private WritingBamArgs writingBam=new WritingBamArgs();
 
-	
-
+    
+    private int nonOverlapingEndExclusive(final SAMRecord rec) {
+    	if(disable_read_overlap_detection) {
+    		return rec.getAlignmentEnd()+1;
+    		}
+    	else
+    		{
+    		return  BAMUtils.getNonOverlapingEndExclusive(rec);
+    		}
+    	}
+    
     private boolean testCoverage(final byte[] coverage,final byte maxcov,final SAMRecord rec) {
-    	int ref1 = rec.getAlignmentStart();
-    	final Cigar cigar = rec.getCigar();
-    	for(CigarElement ce: cigar.getCigarElements()) {
-    		final CigarOperator op = ce.getOperator();
-    		if(op.consumesReferenceBases()) {
-    			final int n= ce.getLength();
-    			if(op.consumesReadBases()) {
-    				for(int i=0;i<n;i++) {
-    					final int pos0= (ref1+i-1);
-    					if(pos0 <0 || pos0>=coverage.length) continue;
-    					if((1+(int)coverage[pos0]) > (int)maxcov) return false;
-    					}
-    				}
-    			ref1+=n;
-    			}
+    	final int max_end = nonOverlapingEndExclusive(rec);
+    	for(AlignmentBlock ab: rec.getAlignmentBlocks()) {
+			for(int i=0;i<ab.getLength();i++) {
+				final int pos1= ab.getReferenceStart() +i;
+				if(pos1 <1 ) continue;
+				if(pos1>= max_end || (pos1-1)>= coverage.length) break;
+				if((1+(int)coverage[pos1-1]) > (int)maxcov) return false;
+				}
     		}
     	return true;
     	}
+
     private void applyCoverage(final byte[] coverage,final SAMRecord rec) {
-    	int ref1 = rec.getAlignmentStart();
-    	final Cigar cigar = rec.getCigar();
-    	for(CigarElement ce: cigar.getCigarElements()) {
-    		final CigarOperator op = ce.getOperator();
-    		if(op.consumesReferenceBases()) {
-    			final int n= ce.getLength();
-    			if(op.consumesReadBases()) {
-    				for(int i=0;i<n;i++) {
-    					final int pos0= (ref1+i-1);
-    					if(pos0 <0 || pos0>=coverage.length) continue;
-    					coverage[pos0]++;
-    					}
-    				}
-    			ref1+=n;
-    			}
-    		}
+    	final int max_end = nonOverlapingEndExclusive(rec);
+    	for(AlignmentBlock ab: rec.getAlignmentBlocks()) {
+			for(int i=0;i<ab.getLength();i++) {
+				final int pos1= ab.getReferenceStart() +i;
+				if(pos1 <1 ) continue;
+				if(pos1>= max_end || (pos1-1)>= coverage.length) break;
+	    		coverage[pos1-1]++;
+				}
+			}
     	}
 
 
+    @SuppressWarnings("unused")
+	private void checkCoverage(final byte[] coverage,final byte maxcov,final SAMRecord rec) {
+    	final int max_end = nonOverlapingEndExclusive(rec);
+    	for(AlignmentBlock ab: rec.getAlignmentBlocks()) {
+			for(int i=0;i<ab.getLength();i++) {
+				final int pos1= ab.getReferenceStart() +i;
+				if(pos1 <1 ) continue;
+				if(pos1>= max_end || (pos1-1)>= coverage.length) break;
+	    		if((int)coverage[pos1-1]> (int)maxcov) {
+	    			final StringBuilder sb=new StringBuilder();
+	    			sb.append("at "+rec.getContig()+":"+pos1+"="+coverage[pos1-1]);
+	    			for(AlignmentBlock ab2: rec.getAlignmentBlocks()) {
+		    			sb.append("\n\t"+rec.getContig()+":"+ab2.getReferenceStart()+"-"+CoordMath.getEnd(ab2.getReadStart(), ab2.getLength())+" "+BAMUtils.toString(rec));
+	    				}
+	    			throw new IllegalArgumentException(sb.toString());
+	    			}
+				}
+			}
+    	}
+    
+    
     private static boolean isStandout(final String fastq_path) {
     	return fastq_path!=null && (fastq_path.equals("-") || fastq_path.equals("stdout"));
     	}
@@ -167,8 +197,21 @@ public class DownSampleBamToCoverage extends Launcher {
 		if (!this.keep_duplicates && rec.getDuplicateReadFlag()) return false;
 		if (!this.keep_fails_vendor_quality_flag && rec.getReadFailsVendorQualityCheckFlag()) return false;
 		if(rec.getMappingQuality() < this.min_mapping_quality) return false;
+		if(rec.getReadPairedFlag()) {
+			if(!keep_orphan_flag && rec.getMateUnmappedFlag()) return false;
+			if(remove_discordant_chromosome_flag &&
+					!rec.getMateUnmappedFlag() &&
+					!rec.getReferenceIndex().equals(rec.getMateReferenceIndex())) return false;
+			}
 		return true;
 		}
+    
+    private SAMRecord unmap(final SAMRecord rec) {
+    	if(this.make_unmapped) {
+    		return BAMUtils.createUnmappedRead(rec);
+    		}
+    	return rec;
+    	}
     
 	@Override
 	public int doWork(final List<String> args) {
@@ -184,14 +227,14 @@ public class DownSampleBamToCoverage extends Launcher {
 				return -1;
 				}
 		/** second reader to catch the mate read, only used if input == coordinate */
-		final byte coverage = (byte)expect_coverage_int;
+		final byte max_coverage = (byte)expect_coverage_int;
 		
-		FastqPairedWriter fastqPairedWriter=null;
-		FastqWriter otherFastqWriter = null;
+		final FastqPairedWriter fastqPairedWriter;
+		final FastqWriter otherFastqWriter;
 		try {
 			final String input = super.oneFileOrNull(args);
 			final SamReaderFactory srf = super.createSamReaderFactory()
-					.referenceSequence(fasta);
+					.referenceSequence(this.fasta);
 			
 			
 			try(SamReader sr1 = srf.open(BAMUtils.newSamInputResource(input==null?"-":input))) {
@@ -215,19 +258,17 @@ public class DownSampleBamToCoverage extends Launcher {
 				final SAMSequenceDictionary dict = SequenceDictionaryUtils.extractRequired(header);
 				final byte[][] tid2coverage= new byte[dict.size()][];
 				final long[] tid2count= new long[dict.size()];
-				boolean got_one_contig=false;
 				for(final SAMSequenceRecord ssr: dict.getSequences()) {
 					final int tid =  ssr.getSequenceIndex();
 					if(!ssr.getContig().matches(this.contigRegex)) {
 						tid2coverage[tid]=null;
 						continue;
 						}
-					LOG.info("Allocating "+ssr.getLengthOnReference()+" bytes for "+ssr.getContig());
+					LOG.info("Allocating "+ssr.getLengthOnReference()+" bytes for "+ssr.getContig()+ " Total:"+(Arrays.stream(tid2coverage).filter(A->A!=null).mapToLong(A->A.length).sum()+ssr.getLengthOnReference())+" bytes");
 					tid2coverage[tid]=new byte[ssr.getSequenceLength()];
 					Arrays.fill(tid2coverage[tid],(byte)0);
-					got_one_contig=true;
 					}
-				if(!got_one_contig) {
+				if(Arrays.stream(tid2coverage).filter(A->A!=null).mapToLong(A->A.length).sum() <=0L) {
 					LOG.error("no contig matching regex" +this.contigRegex+" was found.");
 					return -1;
 					}
@@ -239,12 +280,11 @@ public class DownSampleBamToCoverage extends Launcher {
 
 				
 				try(CloseableIterator<SAMRecord> iter0 =sr1.iterator()) {
-					 
 					try(SAMFileWriter w= this.writingBam.setReferencePath(fasta).openSamWriter(this.output, header2,true)) {
 						
 						/* open paired en writer */
 						if(outputFastqR1==null) {
-							fastqPairedWriter=null;
+							fastqPairedWriter= FastqPairedWriterFactory.createNullWriter();
 							}
 						else if(isStandout(outputFastqR1)) {
 							if(!(isStandout(outputFastqR2) || outputFastqR2==null)) {
@@ -262,47 +302,47 @@ public class DownSampleBamToCoverage extends Launcher {
 							}
 						/* open single end writer */
 						if(outputFastqR0==null) {
-							otherFastqWriter = null;
+							otherFastqWriter = FastqUtils.createEmptyFastqWriter();
 						} else if(isStandout(outputFastqR0)) {
 							otherFastqWriter = new BasicFastqWriter(stdout());
 							}
 						else
 							{
-							otherFastqWriter = new BasicFastqWriter(new File(outputFastqR0));
+							final File fastq_filename = new File(outputFastqR0);
+							FastqUtils.validateFastqFilename(fastq_filename);
+							otherFastqWriter = new BasicFastqWriter(fastq_filename);
 							}
-						try(FilterIterator<SAMRecord> iter1 = new FilterIterator<SAMRecord>(iter0, REC->acceptRead(REC))) {
+						try(FilterIterator<SAMRecord> iter1 = new FilterIterator<SAMRecord>(iter0, REC->{
+								if(!acceptRead(REC)) return false;
+								if(tid2coverage[REC.getReferenceIndex()]==null) return false;
+								/* not here, might be affected by the stack of the EqualIterator below
+								if(!testCoverage(tid2coverage[REC.getReferenceIndex()], max_coverage, REC)) {
+									return false;
+									}*/
+								return true;
+								})) {
 							try(EqualIterator<SAMRecord> eq=new EqualIterator<SAMRecord>(iter1, (A,B)->A.getReadName().equals(B.getReadName()))) {
 								while(eq.hasNext()) {
 									final List<SAMRecord> array = eq.next();
+									
 									int x=0;
-									boolean found_paired=false;
-									boolean found_unpaired=false;
 									while(x< array.size()) {
 										final SAMRecord rec = array.get(x);
-										if(tid2coverage[rec.getReferenceIndex()]==null) {
+										if(!testCoverage(tid2coverage[rec.getReferenceIndex()], max_coverage, rec)) {
 											array.remove(x);
-											continue;
-											}
-										else if(!testCoverage(tid2coverage[rec.getReferenceIndex()], coverage, rec)) {
-											array.remove(x);
-											continue;
-											}
-										
-										if(rec.getReadPairedFlag())  {
-											found_paired = true;
 											}
 										else
 											{
-											found_unpaired = true;
+											x++;
 											}
-										x++;
 										}
 									
 									
-									// fix any bug ? duplicate reads error
+									// remove any strange read ?
 									x=0;
 									while(x+1 < array.size()) {
 										final SAMRecord rec = array.get(x);
+										
 										if(rec.equals(array.get(x+1))) {
 											array.remove(x+1);
 											}
@@ -313,75 +353,75 @@ public class DownSampleBamToCoverage extends Launcher {
 										}
 									
 									if(array.isEmpty()) continue;
-									if(found_paired && found_unpaired) {
-										LOG.error("mix of paired/unpaired ? "+array);
-										continue;
-										}
 									
+								
 									
-									if(found_paired && array.size()==2) {
-										if(!BAMUtils.isReadAndHisMate(array.get(0), array.get(1))) {
-											LOG.error("Strange Paired "+array);
-											continue;
-											}
-										if(remove_discordant_flag && !array.get(0).getReferenceIndex().equals(array.get(1).getReferenceIndex())) {
-											continue;
-											}
-										}
-									
-									if(found_unpaired && array.size()!=1) {
-										LOG.error("Strange Single "+array);
-										continue;
-										}
 									
 									Collections.sort(array,pair_sorter);
 									
-									if(found_paired && fastqPairedWriter!=null && array.size()==2) {
-										if(array.get(0).getFirstOfPairFlag()) {
-											fastqPairedWriter.writeSAM(array.get(0),array.get(1));
+									if(array.get(0).getReadPairedFlag()) {
+										if(array.size()==2 &&
+											BAMUtils.isReadAndHisMate(array.get(0), array.get(1))
+											) {
+											final SAMRecord rec1;
+											final SAMRecord rec2;
+											if(array.get(0).getFirstOfPairFlag()) {
+												rec1 = array.get(0);
+												rec2 = array.get(1);
+												}
+											else
+												{
+												rec1 = array.get(1);
+												rec2 = array.get(0);
+												}
+												
+											fastqPairedWriter.writeSAM(rec1,rec2);
+											
+											for(SAMRecord rec:array) {
+												final int tid= rec.getReferenceIndex();
+												
+												applyCoverage(tid2coverage[tid], rec);
+												
+												tid2count[tid]++;
+												}
+											w.addAlignment(unmap(rec1));
+											w.addAlignment(unmap(rec2));
+											array.clear(); // DELETE ARRAY
 											}
-										else
-											{
-											fastqPairedWriter.writeSAM(array.get(1),array.get(0));
+										else if(!this.keep_orphan_flag) {
+											array.clear(); // DELETE ARRAY
 											}
 										}
 									
-									if(!found_paired && otherFastqWriter!=null)
-										{
-										for(SAMRecord rec:array) {
-											otherFastqWriter.write(BAMUtils.samToFastq(rec));
-											}
+									// save remaining
+									for(SAMRecord rec: array) {
+										final int tid = rec.getReferenceIndex();
+										if(!testCoverage(tid2coverage[tid], max_coverage, rec)) continue;
+										
+										otherFastqWriter.write(BAMUtils.samToFastq(rec));
+
+										applyCoverage(tid2coverage[tid], rec);
+										
+										tid2count[tid]++;
+										w.addAlignment(unmap(rec));
 										}
-									
-									if((found_paired && array.size()==2) || (found_unpaired && array.size()==1)) {
-										for(SAMRecord rec: array) {
-											final int tid = rec.getReferenceIndex();
-											applyCoverage(tid2coverage[tid], rec);
-											w.addAlignment(rec);
-											tid2count[tid]++;
-											}
-										}
+										
 									} /** end while eq */
 								}
 							}
 						}/* end sam writer */
 					} /* end iterator */
-				if(fastqPairedWriter!=null) {
-					fastqPairedWriter.close();
-					fastqPairedWriter=null;
-					}
-				if(otherFastqWriter!=null) {
-					otherFastqWriter.close();
-					otherFastqWriter=null;
-					}
+				fastqPairedWriter.close();
+				otherFastqWriter.close();
 				
 				/* save mean/median coverage */
 				if(this.outputBed!=null) {
 					try(PrintWriter out = super.openPathOrStdoutAsPrintWriter(this.outputBed)) {
-						out.println("#chrom\tstart\tend\tunmapped.bases\tmean.cov\tmedian.cov\tn.reads");
+						out.println("#chrom\tstart\tend\tunmapped.bases\tmin.cov\tmax.cov\tmean.cov\tmedian.cov\tn.reads");
 							for(final SAMSequenceRecord ssr: dict.getSequences()) {
 								final int tid =  ssr.getSequenceIndex();
 								if(tid2coverage[tid]==null) continue;
+								final MinMaxInteger minmax=new MinMaxInteger();
 								out.print(ssr.getContig());
 								out.print("\t0\t");
 								out.print(ssr.getLengthOnReference());
@@ -394,8 +434,13 @@ public class DownSampleBamToCoverage extends Launcher {
 									if(cov[x]==0) ++zero;
 									sum+=(cov[x]);
 									median.add((int)cov[x]);
+									minmax.accept(cov[x]);
 									}
 								out.print(zero);
+								out.print("\t");
+								out.print(minmax.getMinAsInt());
+								out.print("\t");
+								out.print(minmax.getMaxAsInt());
 								out.print("\t");
 								out.print(String.valueOf(sum/(double)cov.length));
 								out.print("\t");
@@ -414,10 +459,7 @@ public class DownSampleBamToCoverage extends Launcher {
 			LOG.error(err);
 			return -1;
 			}
-		finally {
-			if(fastqPairedWriter!=null)  try {fastqPairedWriter.close();} catch(IOException err) {}
-			if(otherFastqWriter!=null)  try { otherFastqWriter.close(); } catch(Throwable err) {}
-		}
+		
 	}
 	
 	

@@ -29,7 +29,11 @@ import java.util.Arrays;
 import java.util.stream.Collectors;
 
 import htsjdk.samtools.fastq.FastqConstants;
+import htsjdk.samtools.fastq.FastqRecord;
 /** utilities for FASTQ */
+import htsjdk.samtools.fastq.FastqWriter;
+
+/** utilities for Fastq */
 public class FastqUtils {
 
 public static File validateFastqFilename(final File f) {
@@ -42,6 +46,16 @@ public static File validateFastqFilename(final File f) {
 	return f;
 	}
 
-
-
+/** create a Empty fastq writer that writes nothing */
+public static FastqWriter createEmptyFastqWriter() {
+	return new FastqWriter() {
+		@Override
+		public void write(FastqRecord rec) {
+		}
+		
+		@Override
+		public void close() {
+		}
+	};
+	}
 }

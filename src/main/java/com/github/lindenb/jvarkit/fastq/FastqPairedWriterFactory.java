@@ -37,6 +37,9 @@ import htsjdk.samtools.fastq.FastqRecord;
 import htsjdk.samtools.fastq.FastqWriter;
 import htsjdk.samtools.fastq.FastqWriterFactory;
 
+/**
+ * Factory creeating PairedEnd Writer
+ */
 public class FastqPairedWriterFactory {
 private boolean createMd5 = false;
 private boolean useAsyncIo = false;

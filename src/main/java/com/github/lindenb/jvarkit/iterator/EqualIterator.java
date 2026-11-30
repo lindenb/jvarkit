@@ -62,7 +62,7 @@ public class EqualIterator<T> extends AbstractCloseableIterator<List<T>>
 			final T rec2 = delegate.peek();
 			if(!same(L.get(0),rec2)) {
 				break;
-			}
+				}
 			L.add(delegate.next());
 		}
 		return L;
