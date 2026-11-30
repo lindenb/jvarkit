@@ -31,6 +31,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.github.lindenb.jvarkit.bio.AcidNucleics;
 import com.github.lindenb.jvarkit.io.IOUtils;
 import com.github.lindenb.jvarkit.lang.StringUtils;
 import com.github.lindenb.jvarkit.locatable.SimpleInterval;
@@ -48,6 +49,8 @@ import htsjdk.samtools.util.Locatable;
 import htsjdk.samtools.util.ProgressLoggerInterface;
 import htsjdk.samtools.util.SequenceUtil;
 import htsjdk.samtools.util.StringUtil;
+import htsjdk.variant.variantcontext.Allele;
+import htsjdk.variant.variantcontext.VariantContext;
 
 /** utilities for samtools */
 public class BAMUtils {
@@ -125,7 +128,7 @@ public static SAMRecord makeMateUnmapped(final SAMRecord rec) {
  * @param uri
  * @return
  */
-private static String[] splitSamtoolsIdxDelim(final String uri) {
+public static String[] splitSamtoolsIdxDelim(final String uri) {
 	if(StringUtils.isBlank(uri)) throw new IllegalArgumentException("splitSamtoolsIdxDelim: empty string");
 	final int idx = uri.indexOf(HTS_IDX_DELIM);
 	if(idx==0) {
@@ -281,7 +284,7 @@ public static SAMRecord createUnmappedRead(final SAMRecord rec) {
 	return cp;
 	}	
 
-
+/** basic toString for SAMRecord */
 public static String toString(final SAMRecord rec) {
 	final StringBuilder sb=new StringBuilder(rec.getReadName());
 	if(!rec.getReadUnmappedFlag()) {
@@ -307,5 +310,14 @@ public static String toString(final SAMRecord rec) {
 			}
 		}
 	return sb.toString();
+	}
+public static boolean samRecordsContainsVariant(final SAMRecord rec, final VariantContext ctx) {
+	if(rec.getReadUnmappedFlag()) return false;
+	if(!rec.overlaps(ctx)) return false;
+	if(!AcidNucleics.isATGC(ctx.getReference())) return false;
+	for(Allele alt:ctx.getAlternateAlleles()) {
+		if(!AcidNucleics.isATGC(alt)) continue;
+		}
+	return false;
 	}
 }
