@@ -21,10 +21,10 @@ public class DownSampleBamToCoverageTest {
 	@DataProvider(name = "src1")
 	public Object[][] createData1() {
 		final TestSupport support = new TestSupport();
-		return (Object[][])IntStream.range(1, 6).
+		return support.toArrayArray(IntStream.range(1, 6).
 				mapToObj(V->support.resource("S"+V+".bam")).
-				map(F->new Object[]{F}).
-				toArray(N->new Object[N])
+				map(F->new Object[]{F})
+				)
 				;
 		}
 	
