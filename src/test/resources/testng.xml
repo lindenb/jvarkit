@@ -102,6 +102,7 @@
       <class name="com.github.lindenb.jvarkit.tools.dragentransloc.DragenTranslocTest"/>
       <class name="com.github.lindenb.jvarkit.tools.samtransloc.SamTranslocationsTest"/>
       <class name="com.github.lindenb.jvarkit.tools.newick2graph.NewickToGraphTest"/>
+      <!-- <class name="com.github.lindenb.jvarkit.tools.samconcat.SamConcatTest.java"/> -->
       <class name="com.github.lindenb.jvarkit.tools.downsamplebam2cov.DownSampleBamToCoverageTest"/>
     </classes>
   </test>
