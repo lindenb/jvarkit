@@ -999,7 +999,8 @@ public class IOUtils {
         		".interval_list",
         		".sql",//UCSC
         		".narrowPeak",".broadPeak", // macs2
-        		".sortedByCoord.out"//STAR
+        		".sortedByCoord.out",//STAR
+        		".hard-filtered" // DRAGEN
         		};
        boolean changed=true;
        while(changed) {

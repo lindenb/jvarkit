@@ -75,6 +75,7 @@ import com.github.lindenb.jvarkit.variant.vcf.MultiIntervalVariantIterator;
 import com.github.lindenb.jvarkit.jexl.BaseJexlHandler;
 import com.github.lindenb.jvarkit.jexl.JexlContextFactory;
 import com.github.lindenb.jvarkit.jexl.JexlPredicate;
+import com.github.lindenb.jvarkit.jexl.JexlToString;
 
 import htsjdk.samtools.SAMSequenceDictionary;
 import htsjdk.samtools.SAMSequenceRecord;
@@ -106,14 +107,14 @@ END_DOC
 description="Convert BED file(s) to SVG",
 keywords={"bed","svg"},
 creationDate="20261013",
-modificationDate="20261013",
+modificationDate="20261202",
 jvarkit_amalgamion = true
 )
 public class BedToSVG extends Launcher {
 	private static final Logger LOG = Logger.of(BedToSVG.class);
 	@Parameter(names={"-o","--out"},description=OPT_OUPUT_FILE_OR_STDOUT)
 	private File outputFile=null;
-	@Parameter(names={"--cytoband"},description=Cytoband.OPT_DESC,hidden = true/* not checked */)
+	@Parameter(names={"--cytoband","--cytobands"},description=Cytoband.OPT_DESC,hidden = true/* not checked */)
 	private Path cytoBandFile=null;
 	@Parameter(names={"-R"},description=DICTIONARY_SOURCE,required = true)
 	private Path faidx=null;
@@ -133,11 +134,26 @@ public class BedToSVG extends Launcher {
 	private long min_ssr_length = 0L;
 
 	
-	@Parameter(names={"--jexl-filter"},description="]A JEXL Expression returning a string " + BaseJexlHandler.OPT_WHAT_IS_JEXL +". "
-			+  "The variable 'record' is the current observed BedLine (or Variant) ). "
+	@Parameter(names={"--jexl-filter"},description="A JEXL Expression returning a boolean to accept/reject the record.  " + BaseJexlHandler.OPT_WHAT_IS_JEXL +". "
+			+  "The variable 'record' is the current observed BedLine (or VariantContext) ). "
 			+ " The variable 'filename' is the current filename"
 			)
 	private String jexlRecordAcceptor="";
+
+	
+	@Parameter(names={"--jexl-track-extractor"},description="A JEXL Expression returning a string to convert the current record to a track name. "
+			+ "Default is to use the filename. For VCF with genotypes, default is to use the sample names. " + BaseJexlHandler.OPT_WHAT_IS_JEXL +". "
+			+  "The variable 'record' is the current observed BedLine (or VariantContext) ). "
+			+ " The variable 'filename' is the current filename"
+			)
+	private String jexlTrackExtractor="";
+
+	
+	@Parameter(names={"--jexl-name-extractor"},description="A JEXL Expression returning a string to give a name/title to a record converted to SVG. "
+			+ "Default is to use coordinates " + BaseJexlHandler.OPT_WHAT_IS_JEXL +". "
+			+  "The variable 'record' is the current observed BedLine (or VariantContext) ). "
+			)
+	private String jexlNameExtractor="";
 
 	
 	private final List<AreaOfInterest> areas_of_interest = new ArrayList<>();
@@ -271,12 +287,23 @@ public class BedToSVG extends Launcher {
 		}
 	
 	private String getNameForRecord(final Locatable loc) {
+		
+		if(!StringUtils.isBlank(this.jexlNameExtractor)) {
+
+			final JexlContextFactory<Locatable> jcf =new JexlContextFactory<Locatable>()
+					.add("record",L->L)
+					;
+			final JexlToString bed_to_name_expr =new JexlToString(this.jexlNameExtractor); 
+			return bed_to_name_expr.apply(jcf.make(loc));
+			}
+		
 		return LocatableUtils.toNiceString(loc)+" length:"+StringUtils.niceInt(loc.getLengthOnReference());
 	}
 	
-	private Map<String,Object> getAttributesFor(Locatable loc)  {
-		if(loc instanceof BedLine) {
-			Map<String,Object > attributes =new HashMap<>();
+	private Map<String,Object> getAttributesFor(final Locatable loc)  {
+		int col_att=-1;
+		if(loc instanceof BedLine && col_att>0) {
+			final Map<String,Object > attributes =new HashMap<>();
 			try {
 			 final StreamTokenizer st=new StreamTokenizer(new StringReader(BedLine.class.cast(loc).getOrDefault(4,"")));
              st.wordChars('_', '_');
@@ -346,15 +373,21 @@ public class BedToSVG extends Launcher {
 	/** read BED file */
 	private void readBed(BufferedReader r,final String filename) throws IOException {
 		JexlPredicate filter = null;
-		JexlContextFactory<Object[]> jcf=null;
+		JexlToString bed_to_name_expr =null;
+		final JexlContextFactory<Object[]> jcf =new JexlContextFactory<Object[]>()
+				.add("record", array->array[0])
+				.add("filename",array->filename)
+				.add("line", array->array[1])
+				;;
 		if(!StringUtils.isBlank(this.jexlRecordAcceptor)) {
-			jcf =new JexlContextFactory<Object[]>()
-					.add("record", array->array[0])
-					.add("filename",array->filename)
-					.add("line", array->array[1])
-					;
 			filter=new JexlPredicate(this.jexlRecordAcceptor); 
 			}
+		
+	
+		if(!StringUtils.isBlank(this.jexlTrackExtractor)) {
+			bed_to_name_expr = new JexlToString(this.jexlTrackExtractor);
+			}
+		
 		
 		try(BedLineReader blr = new BedLineReader(r,filename)) {
 			int n_line=0;
@@ -363,10 +396,15 @@ public class BedToSVG extends Launcher {
 				final BedLine rec = blr.next();
 				n_line++;
 				if(!accept(rec)) continue;
-				if(filter!=null &&  !filter.test( jcf.make(new Object[] {rec,n_line}))) {
+				if(filter!=null &&  !filter.test(jcf.make(new Object[] {rec,n_line}))) {
 					continue;
 					}
-				final String trackName= (filename==null?"":filename);
+				// get track name
+				final String trackName = (bed_to_name_expr==null? 
+						(filename==null?"input":filename):
+						bed_to_name_expr.apply(jcf.make(new Object[] {rec,n_line}))
+						);
+				if(StringUtils.isBlank(trackName)) continue;
 				final Track track= createTrack(trackName);
 				track.records.add(rec);
 				}
@@ -394,15 +432,21 @@ public class BedToSVG extends Launcher {
 	
 	private void readVcf(final VCFHeader hdr,final CloseableIterator<VariantContext> iter,final Path filename)  throws IOException {
 		JexlPredicate filter = null;
-		JexlContextFactory<Object[]> jcf=null;
+		JexlToString ctx_to_name_expr = null;
+		final JexlContextFactory<Object[]> jcf =new JexlContextFactory<Object[]>()
+				.add("record", array->array[0])
+				.add("filename",array->filename)
+				.add("line", array->array[1])
+				;;
 		if(!StringUtils.isBlank(this.jexlRecordAcceptor)) {
-			jcf =new JexlContextFactory<Object[]>()
-					.add("record", array->array[0])
-					.add("filename",array->filename)
-					.add("line", array->array[1])
-					;
+			
 			filter=new JexlPredicate(this.jexlRecordAcceptor); 
 			}
+		
+		if(!StringUtils.isBlank(this.jexlTrackExtractor)) {
+			ctx_to_name_expr = new JexlToString(this.jexlTrackExtractor);
+			}
+		
 		int n_line=0;
 		while(iter.hasNext()) {
 			final VariantContext ctx = iter.next();
@@ -412,11 +456,10 @@ public class BedToSVG extends Launcher {
 			
 			
 			
-			if(ctx.hasGenotypes()) {
+			if(ctx.hasGenotypes() && ctx_to_name_expr==null) {
 				for(Genotype g: ctx.getGenotypes()) {
 					if(!g.hasAltAllele()) continue;
-					String trackName = g.getSampleName();
-					final Track track= createTrack(trackName);
+					
 					VariantContext ctx2 = new VariantContextBuilder(ctx)
 						.noGenotypes()
 						.genotypes(Collections.singletonList(g))
@@ -425,6 +468,11 @@ public class BedToSVG extends Launcher {
 					if(filter!=null &&  !filter.test( jcf.make(new Object[] {ctx2,n_line}))) {
 						continue;
 						}
+					
+					final String trackName=g.getSampleName();
+					
+					final Track track= createTrack(trackName);
+					
 					track.records.add(ctx2);
 					}
 				}
@@ -433,7 +481,16 @@ public class BedToSVG extends Launcher {
 				if(filter!=null &&  !filter.test( jcf.make(new Object[] {ctx,n_line}))) {
 					continue;
 					}
-				String trackName= IOUtils.getFilenameWithoutCommonSuffixes(filename);
+				
+				final String trackName;
+				if(ctx_to_name_expr==null) {
+					trackName = IOUtils.getFilenameWithoutCommonSuffixes(filename);
+					}
+				else
+					{
+					trackName  = ctx_to_name_expr.apply( jcf.make(new Object[] {ctx,n_line}));
+					}
+				if(StringUtils.isBlank(trackName)) continue;
 				final Track track= createTrack(trackName);
 				track.records.add(ctx);
 				}
@@ -444,6 +501,8 @@ public class BedToSVG extends Launcher {
 	public int doWork(final List<String> args) {
 		try {
 			final SAMSequenceDictionary original_dict=SequenceDictionaryUtils.extractRequired(this.faidx);
+			
+			
 			final Hyperlink hyperlink = Hyperlink.compile(original_dict);
 			this.wholegenome = new WholeGenomeArea( new SAMSequenceDictionary(
 						original_dict
@@ -460,6 +519,10 @@ public class BedToSVG extends Launcher {
 			if(this.wholegenome.dict.isEmpty()) {
 				LOG.info("no chromosome to display");
 				}
+			
+			final Comparator<Locatable> locatable_comparator=new ContigDictComparator(this.wholegenome.dict).createLocatableComparator();
+
+			
 			final boolean splitted_intervals;
 			if(!this.regions_str.isEmpty() || this.regions_file!=null)
 				{
@@ -622,6 +685,7 @@ public class BedToSVG extends Launcher {
 			 * Loop over each track
 			 */
 			for(Track track:this.id2track.values()) {
+				Collections.sort(track.records, locatable_comparator);//for pileup
 				y+=2;
 				final Element track_g = svg.group();
 				track.y = y;
@@ -665,6 +729,7 @@ public class BedToSVG extends Launcher {
 						
 						
 						final Pileup<Locatable> pileup = new Pileup<Locatable>(area.createNCollisionTest());
+						
 						for(Locatable loc:track.records) {
 							if(!loc.getContig().equals(contig)) continue;
 							if(!area.accept(loc)) continue;

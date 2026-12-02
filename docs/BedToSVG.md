@@ -27,11 +27,28 @@ Usage: bed2svg [options] Files
     --helpFormat
       What kind of help. One of [usage,markdown,xml].
     --jexl-filter
-      ]A JEXL Expression returning a string JEXL stands for Java EXpression 
+      A JEXL Expression returning a boolean to accept/reject the record.  JEXL 
+      stands for Java EXpression Language.  See 
+      https://commons.apache.org/proper/commons-jexl/reference/syntax.html . 
+      The variable 'record' is the current observed BedLine (or 
+      VariantContext) ).  The variable 'filename' is the current filename
+      Default: <empty string>
+    --jexl-name-extractor
+      A JEXL Expression returning a string to give a name/title to a record 
+      converted to SVG. Default is to use coordinates JEXL stands for Java 
+      EXpression Language.  See 
+      https://commons.apache.org/proper/commons-jexl/reference/syntax.html . 
+      The variable 'record' is the current observed BedLine (or 
+      VariantContext) ).
+      Default: <empty string>
+    --jexl-track-extractor
+      A JEXL Expression returning a string to convert the current record to a 
+      track name. Default is to use the filename. For VCF with genotypes, 
+      default is to use the sample names. JEXL stands for Java EXpression 
       Language.  See 
       https://commons.apache.org/proper/commons-jexl/reference/syntax.html . 
-      The variable 'record' is the current observed BedLine (or Variant) ).  
-      The variable 'filename' is the current filename
+      The variable 'record' is the current observed BedLine (or 
+      VariantContext) ).  The variable 'filename' is the current filename
       Default: <empty string>
     --max-feature-length
       discard  features where the length of reference is lower than x. A 
